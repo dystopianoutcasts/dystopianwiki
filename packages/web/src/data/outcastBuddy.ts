@@ -13,12 +13,12 @@
  */
 
 /** The release tag on dystopianoutcasts/OutcastOverclock-Installer (renamed from OutcastBuddy-Installer 2026-11-22), without the leading "v". */
-export const INSTALLER_VERSION = '3.0.0-beta23'
-/** SHA-256 of OutcastOverclockInstaller.exe in that release (checked 2026-11-22 against GitHub's digest). */
-export const INSTALLER_SHA256 = 'BEF5997A188775D48A5D9898E1D718E834808DF2CB438E8B39678CB1576EFED8'
-export const INSTALLER_BYTES = 9275392
+export const INSTALLER_VERSION = '3.0.0-beta29'
+/** SHA-256 of OutcastOverclockInstaller.exe in that release (checked 2026-12-01 against GitHub's digest). */
+export const INSTALLER_SHA256 = '20DE1AA82657932412E31E59D4216AD4D3A4D33D160CDBE7F68C973974313134'
+export const INSTALLER_BYTES = 9327104
 /** When the release was published, ISO date. */
-export const INSTALLER_DATE = '2026-11-22'
+export const INSTALLER_DATE = '2026-12-01'
 
 /**
  * The one released installer that could stop the game from starting (two "--" in the Steam
@@ -58,15 +58,15 @@ function download(system: BuddySystem, label: string, file: string, sha256: stri
   }
 }
 
-/** Each system's file in the INSTALLER_VERSION release; SHA-256 checked 2026-11-22 against GitHub's digests. */
+/** Each system's file in the INSTALLER_VERSION release; SHA-256 checked 2026-12-01 against GitHub's digests. */
 export const BUDDY_DOWNLOADS: Record<BuddySystem, BuddyDownload> = {
   windows: download('windows', 'Windows', INSTALLER_FILE, INSTALLER_SHA256, INSTALLER_BYTES,
     `Get-FileHash .\\${INSTALLER_FILE}`, 'In PowerShell, in your Downloads folder, run', false),
   mac: download('mac', 'Mac', 'outcast-overclock-installer-mac.zip',
-    'F2C61F9C8E98CD1F5C66871431603F9508BFCBCF34A96C6F12E295428A2ABF8B', 7447553,
+    'B233642DF9928BEBCA97969CDF20C7AD7D4FEF043E3794B640B7B5DD6BAA745F', 7480689,
     'shasum -a 256 outcast-overclock-installer-mac.zip', 'In Terminal, in your Downloads folder, run', true),
   linux: download('linux', 'Linux and Steam Deck', 'outcast-overclock-installer-linux-amd64.tar.gz',
-    '0B8E94EF20683B9717DE24F566C7C0CDA6AE625BB4A8CA33F99E0E0ADF88C6F4', 3885772,
+    'C365046250F5C8E5137091ECBF5D90B275103B39F0244FBD4C913DE2FCD65530', 3899958,
     'sha256sum outcast-overclock-installer-linux-amd64.tar.gz', 'In a terminal, in your Downloads folder, run', true),
 }
 
