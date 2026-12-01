@@ -26,6 +26,21 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://dystopianoutcasts.online/metrics</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://dystopianoutcasts.online/records</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://dystopianoutcasts.online/s1/records</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://dystopianoutcasts.online/pz/build-41</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
