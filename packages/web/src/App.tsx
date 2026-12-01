@@ -19,6 +19,7 @@ import { EyesOnlyPage } from './pages/EyesOnlyPage';
 import { EyesOnlyDocumentPage } from './pages/EyesOnlyDocumentPage';
 import { SotsPage } from './pages/SotsPage';
 import { OutcastBuddyPage } from './pages/OutcastBuddyPage';
+import { OutcastPaysPage } from './pages/OutcastPaysPage';
 import { MetricsPage } from './pages/MetricsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ArticleProvider } from './context/ArticleContext';
@@ -86,6 +87,8 @@ function App() {
 
         {/* Outcast Buddy download and install steps. Above the /:version routes, which would capture it. */}
         <Route path="/buddy" element={<OutcastBuddyPage />} />
+        {/* OutcastPays Installer: PAYDAY 2 mods for the crew. Above the /:version routes too. */}
+        <Route path="/pays" element={<OutcastPaysPage />} />
 
         {/* Outcast Metrics. Above the /:version routes, which would capture it. */}
         <Route path="/metrics" element={<MetricsPage />} />
