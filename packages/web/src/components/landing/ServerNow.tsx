@@ -45,6 +45,10 @@ function tracks(count: number, total: number): string {
   return Array.from({ length: count }, (_, i) => `minmax(0, ${Math.min(TILE, total - i * TILE)}fr)`).join(' ');
 }
 
+// A map tile that fails to load is asked for again this many times, after these waits.
+const TILE_RETRIES = 2;
+const TILE_RETRY_DELAYS_MS = [2000, 6000];
+
 function tilesFor(zoom: number) {
   const { width, height } = imageSize(zoom);
   const cols = Math.ceil(width / TILE);
@@ -317,8 +321,23 @@ export function ServerNow() {
                   decoding="async"
                   draggable={false}
                   onError={(e) => {
-                    // The pyramid is sparse: tiles with no populated cells do not exist.
-                    e.currentTarget.style.visibility = 'hidden';
+                    // The pyramid is sparse: tiles with no populated cells do not exist, and
+                    // those are hidden. But a tile that does exist can fail once (a dropped
+                    // request, a deploy in flight): hiding it at the first error left a
+                    // tile-sized black hole beside Muldraugh on 2026-12-01 although every tile
+                    // was served. So a tile is asked for twice more, 2 s and 6 s later, before
+                    // it is hidden.
+                    const img = e.currentTarget;
+                    const tries = Number(img.dataset.retries ?? '0');
+                    if (tries >= TILE_RETRIES) {
+                      img.style.visibility = 'hidden';
+                      return;
+                    }
+                    img.dataset.retries = String(tries + 1);
+                    const base = img.src.split('?')[0];
+                    window.setTimeout(() => {
+                      if (img.isConnected) img.src = `${base}?retry=${tries + 1}`;
+                    }, TILE_RETRY_DELAYS_MS[tries]);
                   }}
                 />
               ))}

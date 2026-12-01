@@ -15,7 +15,13 @@ import { GetTheModsStep } from './GetTheModsStep'
 const WEB = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3812193886'
 const APP = 'steam://url/CommunityFilePage/3812193886'
 
+/** With a collection (the links), as once Season 2's collection id is set. */
 function render(workshop: number | null): string {
+  return staticMarkup(createElement(GetTheModsStep, { workshop, collectionId: '3812193886' }))
+}
+
+/** As shipped now: no collection yet. */
+function renderDefault(workshop: number | null): string {
   return staticMarkup(createElement(GetTheModsStep, { workshop }))
 }
 
@@ -52,6 +58,19 @@ test('step 1: TBD is gone, Subscribe to all is said, the item count shows when k
   assert.match(html, /Subscribe to all/)
   assert.match(html, /\(171 Workshop items\)/)
   assert.ok(!render(null).includes('Workshop items)'))
+})
+
+test('step 1: with no Season 2 collection yet it says Coming soon, links no collection, hides the old count', () => {
+  const html = renderDefault(92)
+  assert.match(html, /Coming soon/)
+  assert.ok(!html.includes('steamcommunity.com'), html)
+  assert.ok(!html.includes('steam://'), html)
+  assert.ok(!html.includes('Workshop items)'), html)
+  assert.ok(!html.includes('Subscribe to all'), html)
+  // The one link left is the Discord one, and it says what it is for.
+  const all = links(html)
+  assert.equal(all.length, 1)
+  assert.match(all[0].text, /Discord/)
 })
 
 test('JoinSteps renders GetTheModsStep as step 1 and no longer reads TBD', () => {

@@ -18,6 +18,21 @@ export const WORKSHOP_COLLECTION_URL = `https://steamcommunity.com/sharedfiles/f
 /** The same page inside the Steam app, already signed in (owner request, 2026-10-03). Needs Steam installed on this computer. */
 export const WORKSHOP_COLLECTION_STEAM_URL = 'steam://url/CommunityFilePage/' + WORKSHOP_COLLECTION_ID
 
+/**
+ * The collection the home page's step 1 links. null shows "Coming soon" with no links
+ * (owner, 2026-12-01: the Season 2 collection is not made yet). Put the new collection's
+ * id here when it exists, and step 1 links it again.
+ */
+export const SEASON_COLLECTION_ID: string | null = null
+
+/** The web and Steam-app addresses of a Workshop collection. */
+export function collectionLinks(id: string): { web: string; app: string } {
+  return {
+    web: `https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`,
+    app: `steam://url/CommunityFilePage/${id}`,
+  }
+}
+
 /** The community Discord invite: the one link every "Join our Discord" on the site uses. */
 export const DISCORD_URL = 'https://discord.gg/KgNBWyfcvZ'
 
