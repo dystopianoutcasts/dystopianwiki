@@ -49,7 +49,7 @@ export function AnnouncementView({ now, localTime, siteLink = plainLink }: { now
               </p>
               <p className="announce__when">
                 <time dateTime={SEASON_2_LAUNCH_ISO}>{localTime}</time>
-                <span className="announce__zone"> (your time)</span>
+                {localTime !== SEASON_2_LAUNCH_EASTERN && <span className="announce__zone"> (your time)</span>}
               </p>
               <p className="announce__countdown" aria-live="off">
                 {countdownText(now)}

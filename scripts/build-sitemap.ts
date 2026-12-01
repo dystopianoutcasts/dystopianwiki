@@ -83,6 +83,8 @@ function main(): void {
     { loc: '/sots', changefreq: 'monthly', priority: '0.6' },
     { loc: '/buddy', changefreq: 'monthly', priority: '0.6' },
     { loc: '/metrics', changefreq: 'daily', priority: '0.6' },
+    { loc: '/records', changefreq: 'daily', priority: '0.6' },
+    { loc: '/s1/records', changefreq: 'monthly', priority: '0.5' },
   ]
   const known = new Set(versionsFile.versions.map(v => v.id))
 

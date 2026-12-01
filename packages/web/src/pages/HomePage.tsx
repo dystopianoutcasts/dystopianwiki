@@ -9,7 +9,8 @@ import { SeasonRecords } from '../components/landing/SeasonRecords';
 import { Leaderboard } from '../components/landing/Leaderboard';
 import { OutcastModsShowcase } from '../components/landing/OutcastModsShowcase';
 import { AboutSection } from '../components/landing/AboutSection';
-import { MascotVoteCallout } from '../components/landing/MascotVoteCallout';
+import { AnnouncementsSection } from '../components/landing/AnnouncementsSection';
+import { AfterLaunch } from '../components/landing/AfterLaunch';
 import { SotsCallout } from '../components/landing/SotsCallout';
 import { CommunityBanner } from '../components/landing/CommunityBanner';
 import { SupportSection } from '../components/landing/SupportSection';
@@ -30,15 +31,21 @@ export function HomePage() {
       />
       <main>
         <HeroSection />
-        <MascotVoteCallout />
+        <AnnouncementsSection />
         <ServerNow />
         <SotsCallout />
-        <ActivitySection />
+        {/* Season 1's activity and metrics are closed (owner, 2026-12-01); Season 2's show from launch. */}
+        <AfterLaunch>
+          <ActivitySection />
+        </AfterLaunch>
         <JoinSteps />
         <ServerSettings />
         <SurvivorsBoard />
         <SeasonRecords />
-        <Leaderboard />
+        {/* Season 1's board stays on /s1/records; the home page shows the season being played. */}
+        <AfterLaunch>
+          <Leaderboard />
+        </AfterLaunch>
         <OutcastModsShowcase />
         <AboutSection />
         <CommunityBanner />

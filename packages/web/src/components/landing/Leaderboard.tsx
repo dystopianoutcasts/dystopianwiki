@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
-import type { TabId } from '../../lib/leaderboard';
+import type { Leaderboard as LeaderboardData, TabId } from '../../lib/leaderboard';
 import { loadNameMode, NAME_MODE_STORAGE_KEY, subscribeNameMode, type NameMode } from '../../lib/nameMode';
 import { LeaderboardView, tabDomId } from './LeaderboardView';
 import '../../styles/components/home-sections.css';
@@ -13,6 +13,19 @@ import '../../styles/components/leaderboard.css';
 
 export function Leaderboard() {
   const { data, unavailable, loading } = useLeaderboard();
+  return <LeaderboardPanel data={data} unavailable={unavailable} loading={loading} />;
+}
+
+/** The tabs over any board: the live one above, or a season's saved one (/s<n>/records). */
+export function LeaderboardPanel({
+  data,
+  unavailable,
+  loading,
+}: {
+  data: LeaderboardData | null;
+  unavailable: boolean;
+  loading: boolean;
+}) {
   const titleId = useId();
   const prefix = useId();
   const [tab, setTab] = useState<TabId>('kills');

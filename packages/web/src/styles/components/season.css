@@ -143,3 +143,19 @@
 .records-section__status {
   text-align: center;
 }
+
+/* The season link for the page being shown. */
+.records-page__seasons [aria-current='page'] {
+  background: var(--color-accent-400);
+  border-color: var(--color-accent-400);
+  color: var(--color-on-accent);
+}
+
+/* Admins-only gate on /s<n>/metrics. */
+.records-gate {
+  max-width: 640px;
+  margin: var(--spacing-8) auto;
+  padding: 0 var(--spacing-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+}

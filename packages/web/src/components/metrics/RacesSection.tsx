@@ -9,6 +9,7 @@
  * rollup (aurora.metrics_races, migration 052); the math is in lib/metricsRaces.ts.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { currentSeason } from '../../lib/season'
 import { formatMinutes } from '../../lib/metrics'
 import { chooseNameMode, loadNameMode, NAME_MODE_STORAGE_KEY, subscribeNameMode, type NameMode } from '../../lib/nameMode'
 import {
@@ -273,7 +274,16 @@ function useNameMode(): [NameMode, (mode: NameMode) => void] {
   return [mode, change]
 }
 
-export function RacesSection({ feed: rawFeed, loading }: { feed: RaceFeed | null; loading: boolean }) {
+export function RacesSection({
+  feed: rawFeed,
+  loading,
+  season = currentSeason(new Date()),
+}: {
+  feed: RaceFeed | null
+  loading: boolean
+  /** The season the races cover; the one being played when left out. */
+  season?: number
+}) {
   const [nameMode, setNameMode] = useNameMode()
   const feed = useMemo(() => (rawFeed ? feedWithNames(rawFeed, nameMode) : null), [rawFeed, nameMode])
   return (
@@ -282,7 +292,7 @@ export function RacesSection({ feed: rawFeed, loading }: { feed: RaceFeed | null
         The races <span className="metrics-section__always">Always the whole season</span>
       </h2>
       <p className="metrics-section__lead">
-        Season 1, hour by hour, on the Eastern clock. These three are the only charts that move: press Pause, change the speed or drag the
+        Season {season}, hour by hour, on the Eastern clock. These three are the only charts that move: press Pause, change the speed or drag the
         Hour slider whenever you like.
       </p>
       {feed ? (

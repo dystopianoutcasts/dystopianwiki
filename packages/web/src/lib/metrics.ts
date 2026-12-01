@@ -8,15 +8,19 @@
  * as UTC weekday x hour and is shifted into the viewer's time zone here.
  */
 import type { RpcCall } from './homeSummaryRpc'
+import { currentSeason } from './season'
 
 export const METRICS_SUMMARY_FN = 'metrics_summary'
 
 export type MetricsRange = '7' | '30' | 'season'
-export const METRICS_RANGES: readonly { id: MetricsRange; label: string }[] = [
-  { id: '7', label: '7 days' },
-  { id: '30', label: '30 days' },
-  { id: 'season', label: 'Season 1' },
-]
+/** The range buttons; the season one is named for the season shown (Season 2 from its launch). */
+export function metricsRanges(season: number = currentSeason(new Date())): readonly { id: MetricsRange; label: string }[] {
+  return [
+    { id: '7', label: '7 days' },
+    { id: '30', label: '30 days' },
+    { id: 'season', label: `Season ${season}` },
+  ]
+}
 export const DEFAULT_METRICS_RANGE: MetricsRange = 'season'
 
 export interface MetricsHourPoint {
@@ -212,9 +216,9 @@ export function utcDayLabel(d: Date): string {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`
 }
 
-/** The range's name in a sentence: "the last 7 days", "the season". */
-export function rangePhrase(range: string): string {
-  if (range === 'season') return 'Season 1'
+/** The range's name in a sentence: "the last 7 days", "Season 2". */
+export function rangePhrase(range: string, season: number = currentSeason(new Date())): string {
+  if (range === 'season') return `Season ${season}`
   return `the last ${range} ${range === '1' ? 'day' : 'days'}`
 }
 

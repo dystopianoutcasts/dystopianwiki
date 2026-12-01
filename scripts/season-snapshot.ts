@@ -16,6 +16,13 @@
  *                                                        the frozen /s<n>/metrics page; the
  *                                                        site does not load it yet
  *
+ * Who runs it: it loads the repo's settings file through dotenv, as `npm run sync` does, and
+ * prints none of it. A Claude session runs it only with the owner's OK for that run.
+ *
+ * Run the --final copy BEFORE the wipe: once the server reports the new world, the
+ * wrong-world guard refuses every run for the old season, so a season without a final copy
+ * keeps its backup (and the page says "the final copy is taken when the season closes").
+ *
  * Guards:
  *   - Refuses when the server's current world is not the season asked for, so a run after
  *     the wipe can never save Season 2's empty records as Season 1's.

@@ -30,7 +30,7 @@ import {
   hourName,
   killGapNote,
   localHeatmap,
-  METRICS_RANGES,
+  metricsRanges,
   rangePhrase,
   trackedFromNote,
   viewerZone,
@@ -64,14 +64,17 @@ function average(values: readonly (number | null)[]): number | null {
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
-function Charts({
+export function Charts({
   range,
+  season,
   summary,
   loading,
   failed,
   children,
 }: {
   range: MetricsRange
+  /** The season the "season" range names; the one being played when left out. */
+  season?: number
   summary: MetricsSummary | null
   loading: boolean
   failed: boolean
@@ -79,7 +82,7 @@ function Charts({
   children: ReactNode
 }) {
   const zone = useMemo(() => viewerZone(), [])
-  const phrase = rangePhrase(range)
+  const phrase = rangePhrase(range, season)
   const daily = summary?.daily ?? []
   const lastDay = daily.length ? dayLabel(daily[daily.length - 1].day) : ''
   const firstDay = daily.length ? dayLabel(daily[0].day) : ''
@@ -253,7 +256,7 @@ export function MetricsPage() {
     <Layout>
       <SEOHead
         title="Outcast Metrics"
-        description="How the Dystopian Outcasts server is doing: players online, hours played, new players, the busiest hours, deaths and zombie kills, and three races through Season 1."
+        description="How the Dystopian Outcasts server is doing: players online, hours played, new players, the busiest hours, deaths and zombie kills, and three races through the season."
       />
       <main className="metrics">
         <header className="metrics__header">
@@ -279,7 +282,7 @@ export function MetricsPage() {
           <span className="metrics-range__label" id={rangeId}>
             Show
           </span>
-          {METRICS_RANGES.map((r) => (
+          {metricsRanges().map((r) => (
             <button
               key={r.id}
               type="button"

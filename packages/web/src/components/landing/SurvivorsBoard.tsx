@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useHomeSummary } from '../../hooks/useHomeSummary';
 import { formatHoursSurvived, TBD } from '../../lib/homeSummary';
 import { StrafingRun } from './BooneDetails';
+import { SeasonNextLine } from './SeasonNextLine';
 
 // "Longest survivors": the five living characters with the most in-game hours,
 // from aurora.home_summary() (027). Dead characters never appear.
@@ -35,6 +36,7 @@ export function SurvivorsBoard() {
             Survivor times: {TBD}. They appear once the server has reported them.
           </p>
         )}
+        <SeasonNextLine />
       </div>
     </section>
   );

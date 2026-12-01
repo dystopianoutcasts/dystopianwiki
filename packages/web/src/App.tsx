@@ -20,7 +20,8 @@ import { EyesOnlyDocumentPage } from './pages/EyesOnlyDocumentPage';
 import { SotsPage } from './pages/SotsPage';
 import { OutcastBuddyPage } from './pages/OutcastBuddyPage';
 import { OutcastPaysPage } from './pages/OutcastPaysPage';
-import { MetricsPage } from './pages/MetricsPage';
+import { CurrentMetricsPage, SeasonOneMetricsPage } from './pages/SeasonMetricsPages';
+import { RecordsPage } from './pages/RecordsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ArticleProvider } from './context/ArticleContext';
 import { LearningPathProvider } from './context/LearningPathContext';
@@ -90,8 +91,17 @@ function App() {
         {/* OutcastPays Installer: PAYDAY 2 mods for the crew. Above the /:version routes too. */}
         <Route path="/pays" element={<OutcastPaysPage />} />
 
-        {/* Outcast Metrics. Above the /:version routes, which would capture it. */}
-        <Route path="/metrics" element={<MetricsPage />} />
+        {/* Outcast Metrics. Above the /:version routes, which would capture it. /metrics is the
+            season being played (Season 2's countdown until launch); each season's pages sit
+            under /s<n>/ (owner, 2026-12-01). Season 1's metrics are admins only for now. */}
+        <Route path="/metrics" element={<CurrentMetricsPage />} />
+        <Route path="/s2/metrics" element={<CurrentMetricsPage />} />
+        <Route path="/s1/metrics" element={<SeasonOneMetricsPage />} />
+
+        {/* Records: the season being played, and each season's saved records (owner, 2026-12-01). */}
+        <Route path="/records" element={<RecordsPage />} />
+        <Route path="/s1/records" element={<RecordsPage season={1} />} />
+        <Route path="/s2/records" element={<RecordsPage season={2} />} />
 
         {/* EYES ONLY documents for executives. Above the /:version routes, which would capture it. */}
         <Route path="/eyes-only" element={<EyesOnlyPage />} />

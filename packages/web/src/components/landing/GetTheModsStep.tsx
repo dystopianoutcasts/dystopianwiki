@@ -1,4 +1,5 @@
 import { collectionLinks, DISCORD_URL, SEASON_COLLECTION_ID } from '../../lib/links';
+import { isLaunched } from '../../lib/season';
 
 // Step 1 of "Join in three steps": the Workshop collection (owner, 2026-10-03). The
 // web page is the primary link, since a steam:// link does nothing without Steam
@@ -12,9 +13,12 @@ import { collectionLinks, DISCORD_URL, SEASON_COLLECTION_ID } from '../../lib/li
 export function GetTheModsStep({
   workshop,
   collectionId = SEASON_COLLECTION_ID,
+  launched = isLaunched(new Date()),
 }: {
   workshop: number | null;
   collectionId?: string | null;
+  /** Past Season 2's launch instant: the wait is no longer "before it opens". */
+  launched?: boolean;
 }) {
   if (collectionId === null) {
     return (
@@ -25,12 +29,13 @@ export function GetTheModsStep({
           <span className="home-step__badge">Coming soon</span>
         </p>
         <p>
-          The Steam Workshop collection for Season 2 is not up yet. It goes up here, and on our Discord, before
-          Season 2 opens.
+          {launched
+            ? 'The Steam Workshop collection for Season 2 is not up here yet. Our Discord has the link.'
+            : 'The Steam Workshop collection for Season 2 is not up yet. It goes up here, and on our Discord, before Season 2 opens.'}
         </p>
         <p className="home-step__detail">
           <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
-            Get told on Discord when it is up
+            {launched ? 'Get the collection link on Discord' : 'Get told on Discord when it is up'}
           </a>
         </p>
       </li>

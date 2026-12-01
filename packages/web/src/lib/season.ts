@@ -28,6 +28,14 @@ export function isLaunched(now: Date, launch: Date = SEASON_2_LAUNCH): boolean {
   return now.getTime() >= launch.getTime()
 }
 
+/** The season being played: Season 1 until the launch instant, then Season 2. */
+export function currentSeason(now: Date): number {
+  return isLaunched(now) ? NEXT_SEASON : PREVIOUS_SEASON
+}
+
+/** Seasons whose pages exist under /s<n>/ (for the routes and the season links). */
+export const SEASONS: readonly number[] = [PREVIOUS_SEASON, NEXT_SEASON]
+
 /**
  * "Saturday, December 19, 2026 at 12:00 PM EST" in the viewer's own zone and language.
  * `timeZone` and `locale` are only passed by tests; the browser fills them in otherwise.

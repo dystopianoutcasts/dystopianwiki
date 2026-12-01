@@ -12,6 +12,8 @@ Owner answers so far (2026-12-01):
 - Records: a new records page; each season's archive is its own page.
 - How this world plays: "Settings are posted at launch" until the new server runs.
 - Season 2 is on a **new map**, same address (208.75.182.207:27130).
+- Later the same day: Season 1 metrics are **admins only**. **Nobody plays Season 2 before launch.** The Season 1 server is still up but is effectively closed, which is why its metrics close now.
+- "Can we do the Discord time thing on the website?" Yes: every launch time on the site is shown in the visitor's own zone (`lib/localTime.ts`, `components/common/LocalTime.tsx`), with the Eastern time on hover.
 
 Launch instant: `2026-12-19T17:00:00Z`, Unix `1797699600` (Discord: `<t:1797699600:F>`, `<t:1797699600:R>`).
 
@@ -35,7 +37,15 @@ Lowercase is the site's style; React Router matches paths without regard to case
 - Our data functions (`aurora.season_records`, `metrics_summary`, ...) are called only by our own site, and the site and its calls ship in the same deploy. Instead of `v1`, they follow one rule: **change them only by adding.** A new optional argument is fine, and old calls keep working. A breaking change gets a new function name (`..._v2`) beside the old one, and the old one is removed after the site stops calling it.
 - If we open a public API later (for example a Discord bot that posts records), it goes behind an edge function at `/api/v1/seasons/<n>/records`, and that one is versioned from day one.
 
-## 2. What changes in the database (migration 055, before December 19)
+## 2. What changes in the database: nothing (migration 055 dropped, 2026-12-01)
+
+The owner's answers removed the need. Season 1's pages read the saved copy, never the
+database, and Season 2's world starts at launch because nobody plays it before then. So
+every "current world" function counts Season 2 from noon on the 19th as it is. The
+section below is kept as the fallback if a season ever opens on a world that ran before
+launch.
+
+### The fallback design (not built)
 
 Today every season function reads "the current world". That breaks in three ways at the wipe:
 - Season 1's numbers vanish from every public view, and its live state is pruned after 30 days (migration 032).
@@ -71,9 +81,7 @@ Still to build:
 
 Phase A ships as one deploy: the announcement links `/s1/records`, so the page must go live with it.
 
-### Phase B -- migration 055 (by about December 12)
-- [ ] The `aurora.seasons` table, `p_season` on the four functions, tests, then applied in the SQL editor.
-- [ ] The site passes `p_season` where it shows a named season (`/s1/...` while live, `/s2/...`).
+### Phase B -- dropped (see section 2)
 
 ### Phase C -- Season 1 closes (December 19, before the wipe)
 - [ ] Final copy: `npx tsx scripts/season-snapshot.ts --season 1 --final`, then commit and deploy. `/s1/records` reads the file from then on.
@@ -87,9 +95,9 @@ Phase A ships as one deploy: the announcement links `/s1/records`, so the page m
 
 ## 4. Decisions for the owner
 
-- **D1. `v1`.** Recommended: no `v1` in page addresses; add-only changes for our own data functions; `/api/v1/` only if we open a public API. (Section 1.)
-- **D2. How hidden is Season 1's metrics page?** Recommended: **admins only** at `/s1/metrics`, where anyone else sees "Season 1 metrics are being archived". The other choice is an unlisted page anyone with the link can open. Either way the header's "Metrics" link goes to `/metrics`, Season 2's.
-- **D3. Will the Season 2 world run before noon on the 19th** (testers on the real save)? Recommended: yes, it is allowed. `opens_at` makes sure none of it counts.
+- **D1. `v1`.** Recommended: no `v1` in page addresses; add-only changes for our own data functions; `/api/v1/` only if we open a public API. (Section 1.) Not objected to.
+- **D2. [DECIDED] Admins only** at `/s1/metrics`. The saved copy is in a JS chunk any visitor could fetch by hand; the page is hidden, the numbers are not secret.
+- **D3. [DECIDED] Nobody plays Season 2 before launch.**
 - **D4. Copy.** The announcement says: "An exciting and dynamic new season, on a brand new map." Should it name the map?
 
 ## 5. "What happened to Muldraugh?"

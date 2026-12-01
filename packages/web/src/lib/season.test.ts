@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   countdownText,
+  currentSeason,
   formatLaunchLocal,
   isLaunched,
   newSeasonWorldIsLive,
@@ -28,9 +29,11 @@ test('an unknown zone falls back to the announced Eastern time', () => {
   assert.equal(formatLaunchLocal(SEASON_2_LAUNCH, 'Not/AZone', 'en-US'), 'Saturday, December 19, 2026 at 12:00 PM Eastern (EST)')
 })
 
-test('isLaunched turns at the exact instant', () => {
+test('isLaunched and currentSeason turn at the exact instant', () => {
   assert.equal(isLaunched(new Date(SEASON_2_LAUNCH.getTime() - 1)), false)
   assert.equal(isLaunched(new Date(SEASON_2_LAUNCH.getTime())), true)
+  assert.equal(currentSeason(new Date(SEASON_2_LAUNCH.getTime() - 1)), 1)
+  assert.equal(currentSeason(new Date(SEASON_2_LAUNCH.getTime())), 2)
 })
 
 test('countdown words', () => {

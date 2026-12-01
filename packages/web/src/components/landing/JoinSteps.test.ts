@@ -73,6 +73,14 @@ test('step 1: with no Season 2 collection yet it says Coming soon, links no coll
   assert.match(all[0].text, /Discord/)
 })
 
+test('step 1: past the launch with still no collection, it no longer promises "before Season 2 opens"', () => {
+  const before = staticMarkup(createElement(GetTheModsStep, { workshop: null, launched: false }))
+  const after = staticMarkup(createElement(GetTheModsStep, { workshop: null, launched: true }))
+  assert.match(before, /before\s+Season 2 opens/)
+  assert.ok(!/before\s+Season 2 opens/.test(after), after)
+  assert.match(after, /Our Discord has the link/)
+})
+
 test('JoinSteps renders GetTheModsStep as step 1 and no longer reads TBD', () => {
   const src = readFileSync(new URL('./JoinSteps.tsx', import.meta.url), 'utf8')
   assert.match(src, /<GetTheModsStep workshop=\{workshop\} \/>/)
