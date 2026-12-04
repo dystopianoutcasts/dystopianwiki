@@ -17,7 +17,7 @@ import {
 
 test('the release data names one file in the private bucket', () => {
   assert.equal(SERVERBUDDY_BUCKET, 'admin-tools')
-  assert.equal(SERVERBUDDY_FILE, `ServerBuddy-${SERVERBUDDY_VERSION}.exe`)
+  assert.equal(SERVERBUDDY_FILE, `OutcastOverseer-${SERVERBUDDY_VERSION}.exe`)
   assert.equal(SERVERBUDDY_OBJECT, `serverbuddy/${SERVERBUDDY_FILE}`)
   assert.match(SERVERBUDDY_SHA256, /^[0-9A-F]{64}$/)
   assert.ok(Number.isSafeInteger(SERVERBUDDY_BYTES) && SERVERBUDDY_BYTES > 0)

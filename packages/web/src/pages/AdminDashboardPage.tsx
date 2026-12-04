@@ -107,6 +107,7 @@ import {
   SERVERBUDDY_LINK_SECONDS,
   SERVERBUDDY_SHA256,
   SERVERBUDDY_VERSION,
+  OVERSEER_NAME,
 } from '../data/serverBuddy'
 import '../styles/pages/mascot-vote.css'
 import '../styles/pages/admin.css'
@@ -375,12 +376,13 @@ function ServerBuddySection() {
   return (
     <section className="mascot-vote__panel admin__download" aria-labelledby="ad-serverbuddy">
       <h2 id="ad-serverbuddy" className="mascot-vote__panel-title">
-        ServerBuddy (admins only)
+        {OVERSEER_NAME} (admins only)
       </h2>
       <p>
         A Windows program for managing our game servers from outside: status, live logs, the console, restarts with
         warnings (on a schedule, when a mod updates, and after a crash), server stats, settings, mods and players,
-        setting up Outcast Overclock, and files. Only admins can download it here.
+        Java mod approvals, setting up Outcast Overclock, and files. It was called ServerBuddy before 0.7.01. Only admins
+        can download it here.
       </p>
       <p>
         It holds no logins. You type a server's address, file (SFTP) login and RCON password into it on your own PC, and
@@ -426,7 +428,7 @@ function ServerBuddySection() {
           disabled={busy || missing}
           onClick={() => void download()}
         >
-          {busy ? 'Preparing the download...' : `Download ServerBuddy ${SERVERBUDDY_VERSION}`}
+          {busy ? 'Preparing the download...' : `Download ${OVERSEER_NAME} ${SERVERBUDDY_VERSION}`}
         </button>
       </div>
       {missing && <p className="mascot-vote__meta">The button turns on once the file is uploaded. Reload the page after uploading.</p>}
@@ -446,7 +448,7 @@ function ServerBuddySection() {
             <code>sha256sum {SERVERBUDDY_FILE}</code>. The hash should match the SHA-256 above (capital or small letters do not matter).
           </li>
           <li>
-            Open it. ServerBuddy is not code-signed yet, so Windows may say it protected your PC: press More info, then Run
+            Open it. {OVERSEER_NAME} is not code-signed yet, so Windows may say it protected your PC: press More info, then Run
             anyway.
           </li>
           <li>Press Add a server and fill in the server's address, file login and RCON password.</li>
