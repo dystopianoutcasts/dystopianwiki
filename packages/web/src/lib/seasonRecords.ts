@@ -208,9 +208,10 @@ function empty(key: string, title: string): AwardCard {
   return { key, title, holder: NO_ONE, value: '', detail: '', mapHref: null }
 }
 
-/** The ten awards. The two firsts, then each all-time record beside its living one (so the
- * pairs share a row at two and four columns), then the season's kills and the biggest
- * faction. A missing holder reads "No one yet". */
+/** The ten awards, the "most" records first and the one-time firsts last (owner, 2026-12-15):
+ * the kills records and the biggest faction, then skill levels and longest lives (each
+ * all-time record beside its living one), then the first kill and the first death, which
+ * are won once and never change hands. A missing holder reads "No one yet". */
 export function awardCards(r: SeasonRecords | null): AwardCard[] {
   const d = r?.firstDeath ?? null
   const k = r?.firstKill ?? null
@@ -223,26 +224,16 @@ export function awardCards(r: SeasonRecords | null): AwardCard[] {
   const sa = r?.mostSkillsAlive ?? null
   const bf = r?.biggestFaction ?? null
   return [
-    d
+    ms
       ? {
-          key: 'first-death',
-          title: 'First death of the season',
-          holder: d.name,
-          value: d.hoursSurvived === null ? '' : `survived ${formatHoursSurvived(d.hoursSurvived)}`,
-          detail: formatDate(d.t),
-          mapHref: mapLink(d),
-        }
-      : empty('first-death', 'First death of the season'),
-    k
-      ? {
-          key: 'first-kill',
-          title: 'First kill of the season',
-          holder: k.name,
-          value: formatWhen(k.t),
+          key: 'most-kills-season',
+          title: 'Most kills this season',
+          holder: ms.name,
+          value: plural(ms.kills, 'kill', 'kills'),
           detail: '',
-          mapHref: mapLink(k),
+          mapHref: null,
         }
-      : empty('first-kill', 'First kill of the season'),
+      : empty('most-kills-season', 'Most kills this season'),
     ml
       ? {
           key: 'most-kills-life',
@@ -263,26 +254,16 @@ export function awardCards(r: SeasonRecords | null): AwardCard[] {
           mapHref: null,
         }
       : empty('most-kills-alive', 'Most kills, alive now'),
-    ll
+    bf
       ? {
-          key: 'longest-life',
-          title: 'Longest life this season',
-          holder: ll.name,
-          value: formatHoursSurvived(ll.hours),
-          detail: aliveWord(ll.alive) ?? '',
+          key: 'biggest-faction',
+          title: 'Biggest faction',
+          holder: bf.name,
+          value: plural(bf.members, 'member', 'members'),
+          detail: join([bf.tag === null ? null : `tag ${bf.tag}`, bf.ownerName === null ? null : `led by ${bf.ownerName}`]),
           mapHref: null,
         }
-      : empty('longest-life', 'Longest life this season'),
-    la
-      ? {
-          key: 'longest-life-alive',
-          title: 'Longest living survivor',
-          holder: la.name,
-          value: formatHoursSurvived(la.hours),
-          detail: '',
-          mapHref: null,
-        }
-      : empty('longest-life-alive', 'Longest living survivor'),
+      : empty('biggest-faction', 'Biggest faction'),
     sl
       ? {
           key: 'most-skills-life',
@@ -303,26 +284,46 @@ export function awardCards(r: SeasonRecords | null): AwardCard[] {
           mapHref: null,
         }
       : empty('most-skills-alive', 'Most skill levels, alive now'),
-    ms
+    ll
       ? {
-          key: 'most-kills-season',
-          title: 'Most kills this season',
-          holder: ms.name,
-          value: plural(ms.kills, 'kill', 'kills'),
+          key: 'longest-life',
+          title: 'Longest life this season',
+          holder: ll.name,
+          value: formatHoursSurvived(ll.hours),
+          detail: aliveWord(ll.alive) ?? '',
+          mapHref: null,
+        }
+      : empty('longest-life', 'Longest life this season'),
+    la
+      ? {
+          key: 'longest-life-alive',
+          title: 'Longest living survivor',
+          holder: la.name,
+          value: formatHoursSurvived(la.hours),
           detail: '',
           mapHref: null,
         }
-      : empty('most-kills-season', 'Most kills this season'),
-    bf
+      : empty('longest-life-alive', 'Longest living survivor'),
+    k
       ? {
-          key: 'biggest-faction',
-          title: 'Biggest faction',
-          holder: bf.name,
-          value: plural(bf.members, 'member', 'members'),
-          detail: join([bf.tag === null ? null : `tag ${bf.tag}`, bf.ownerName === null ? null : `led by ${bf.ownerName}`]),
-          mapHref: null,
+          key: 'first-kill',
+          title: 'First kill of the season',
+          holder: k.name,
+          value: formatWhen(k.t),
+          detail: '',
+          mapHref: mapLink(k),
         }
-      : empty('biggest-faction', 'Biggest faction'),
+      : empty('first-kill', 'First kill of the season'),
+    d
+      ? {
+          key: 'first-death',
+          title: 'First death of the season',
+          holder: d.name,
+          value: d.hoursSurvived === null ? '' : `survived ${formatHoursSurvived(d.hoursSurvived)}`,
+          detail: formatDate(d.t),
+          mapHref: mapLink(d),
+        }
+      : empty('first-death', 'First death of the season'),
   ]
 }
 

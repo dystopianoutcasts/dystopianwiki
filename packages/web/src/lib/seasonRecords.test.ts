@@ -117,41 +117,41 @@ test('formatWhen and formatDate: local date and 12-hour time', () => {
   assert.equal(formatDate(undefined), '')
 })
 
-test('cards: a full fixture, ten cards, each all-time record beside its living one', () => {
+test('cards: a full fixture, ten cards, the "most" records first and the one-time firsts last', () => {
   const cards = awardCards(parseSeasonRecords(FULL))
   assert.deepEqual(
     cards.map((c) => c.title),
     [
-      'First death of the season',
-      'First kill of the season',
+      'Most kills this season',
       'Most kills in one life',
       'Most kills, alive now',
-      'Longest life this season',
-      'Longest living survivor',
+      'Biggest faction',
       'Most skill levels in one life',
       'Most skill levels, alive now',
-      'Most kills this season',
-      'Biggest faction',
+      'Longest life this season',
+      'Longest living survivor',
+      'First kill of the season',
+      'First death of the season',
     ],
   )
   assert.deepEqual(
     cards.map((c) => [c.holder, c.value, c.detail]),
     [
-      ['Rax', 'survived 2 h', 'Oct 3'],
-      ['Fanare', 'Oct 3, 12:10 AM', ''],
+      ['Skye', '412 kills', ''],
       ['Skye', '311 kills', 'life 2, still alive'],
       ['Fanare', '120 kills', 'life 1'],
-      ['Hokalt', '4 days 0 h', 'ended'],
-      ['Skye', '2 days 2 h', ''],
+      ['The Outcasts', '7 members', 'tag OUT, led by Rax'],
       ['Hokalt', '157 skill levels', 'life 1, ended'],
       ['Skye', '92 skill levels', 'life 2'],
-      ['Skye', '412 kills', ''],
-      ['The Outcasts', '7 members', 'tag OUT, led by Rax'],
+      ['Hokalt', '4 days 0 h', 'ended'],
+      ['Skye', '2 days 2 h', ''],
+      ['Fanare', 'Oct 3, 12:10 AM', ''],
+      ['Rax', 'survived 2 h', 'Oct 3'],
     ],
   )
-  assert.equal(cards[0].mapHref, '/map/?x=8350&y=11750&zoom=15')
-  assert.equal(cards[1].mapHref, '/map/?x=8300&y=11700&zoom=15')
-  assert.deepEqual(cards.slice(2).map((c) => c.mapHref), [null, null, null, null, null, null, null, null])
+  assert.equal(cards[8].mapHref, '/map/?x=8300&y=11700&zoom=15')
+  assert.equal(cards[9].mapHref, '/map/?x=8350&y=11750&zoom=15')
+  assert.deepEqual(cards.slice(0, 8).map((c) => c.mapHref), [null, null, null, null, null, null, null, null])
 })
 
 test('cards: an empty fixture and a missing answer give ten "No one yet" cards', () => {
@@ -178,7 +178,8 @@ test('cards: singular words, and no map link without a position', () => {
     }),
   )
   const byKey = (k: string) => cards.find((c) => c.key === k)
-  assert.equal(cards[0].mapHref, null)
+  assert.equal(byKey('first-death')?.holder, 'Rax')
+  assert.equal(byKey('first-death')?.mapHref, null)
   assert.equal(byKey('most-kills-season')?.value, '1 kill')
   assert.equal(byKey('biggest-faction')?.value, '1 member')
   assert.equal(byKey('most-skills-alive')?.value, '1 skill level')
