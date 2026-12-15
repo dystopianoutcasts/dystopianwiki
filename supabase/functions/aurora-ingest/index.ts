@@ -72,7 +72,7 @@ import {
   shouldPrune,
 } from '../../../packages/shared/aurora/claims.ts';
 import { parsePlayersDb } from '../../../packages/shared/aurora/playersdb.ts';
-import { emptyLedgerTotals, ledgerStep, type LedgerState, type LedgerTotals, openLedger } from '../../../packages/shared/aurora/ledger-tail.ts';
+import { currentLedgerFile, emptyLedgerTotals, ledgerCatchUp, type LedgerState, type LedgerTotals, openLedger } from '../../../packages/shared/aurora/ledger-tail.ts';
 import { loadSqlJs, type WasmSource } from './sqljs.ts';
 import { parseSandboxVars, parseServerIni } from '../../../packages/shared/aurora/serverconfig.ts';
 import { AuroraRest } from '../../../packages/shared/aurora/rest.ts';
@@ -92,6 +92,8 @@ import {
 const BATCH_ROWS = 500;
 /** The Ledger (055) changes every 5 minutes: it is read this often inside a run, not every 5 s. */
 const LEDGER_EVERY_MS = 30_000;
+/** One Ledger catch-up stops starting reads after this long, so a backlog never eats the run. */
+const LEDGER_BUDGET_MS = 8_000;
 const DEFAULT_MAX_READ = 262_144; // 256 KiB: CPU, not bandwidth, is the limit
 const PLAYERS_DB_MAX_BYTES = 8 * 1024 * 1024; // the real file is ~250 KB
 const CONFIG_MAX_BYTES = 1024 * 1024; // the .ini is ~10 KB, SandboxVars ~60 KB
@@ -507,8 +509,10 @@ Deno.serve(async (req: Request) => {
         const runLedger = async (): Promise<void> => {
           try {
             const open: LedgerState = ledger ?? (ledger = await openLedger(session!, db, tailCfg));
-            await ledgerStep(session!, db, tailCfg, open, ledgerTotals);
-            summary.ledger = { file: open.target?.file ?? null, note: open.note, ...ledgerTotals };
+            // Keep reading until caught up or the time budget is spent, so a backlog (the first
+            // run after 055, a long outage) clears in a few runs, not one 256 KiB read per 30 s.
+            await ledgerCatchUp(session!, db, tailCfg, open, ledgerTotals, { budgetMs: LEDGER_BUDGET_MS });
+            summary.ledger = { file: currentLedgerFile(open), note: open.note, ...ledgerTotals };
           } catch (err) {
             const msg = `ledger: ${String(err).slice(0, 300)}`;
             if (!summary.errors.includes(msg)) summary.errors.push(msg);

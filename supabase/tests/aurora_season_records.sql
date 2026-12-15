@@ -577,43 +577,59 @@ END $$;
 -- 9. LEDGER RECORDS (migration 055): six "most" awards and the every-town list
 -- ============================================================================
 -- Times are hours after the Season 2 launch (aurora.ledger_launch(), 2026-12-19 17:00 UTC).
--- Server 'test-s' world w2 started in September, so the launch instant is the floor there:
--- bob's rows before it hold huge counters and every town, and must change nothing.
+-- Everything goes in through aurora.ledger_apply, as the ingest does. Server 'test-s' world w2
+-- started in September, so the launch instant is the floor there: bob's rows before it hold huge
+-- counters and every town, and must change nothing.
+
+CREATE FUNCTION t54.lrow(p_file TEXT, p_off BIGINT, p_user TEXT, p_t TIMESTAMPTZ, p_drive BIGINT, p_fish INT,
+                         p_hunted INT, p_forage INT, p_active INT, p_healed INT, p_towns TEXT[])
+RETURNS JSONB LANGUAGE sql IMMUTABLE AS $$
+  SELECT jsonb_build_object('file_name', p_file, 'line_offset', p_off, 'username', p_user, 't', p_t,
+                            'drive_m', p_drive, 'fish', p_fish, 'hunted', p_hunted, 'forage', p_forage,
+                            'active_s', p_active, 'healed', p_healed, 'towns', to_jsonb(p_towns));
+$$;
+GRANT EXECUTE ON FUNCTION t54.lrow(TEXT, BIGINT, TEXT, TIMESTAMPTZ, BIGINT, INT, INT, INT, INT, INT, TEXT[]) TO anon, authenticated, service_role;
+
+CREATE TEMP TABLE t55_rows AS
+SELECT jsonb_build_array(
+    -- alice: three towns, fish 5 (ties carol), the most forage
+    t54.lrow('L1',   0, 'alice', aurora.ledger_launch() + INTERVAL '1 hour', 1000, 2, 0, 5, 300, 1, ARRAY['Muldraugh', 'Louisville']),
+    t54.lrow('L1', 100, 'alice', aurora.ledger_launch() + INTERVAL '2 hours', 2000, 3, 0, 0, 600, 0, ARRAY['March Ridge', 'Louisville']),
+    -- carol (display name '' -> the username): fish 5 ties alice, time 1000 beats alice's 900
+    t54.lrow('L1', 200, 'carol', aurora.ledger_launch() + INTERVAL '1 hour', 500, 5, 0, 0, 1000, 0, ARRAY[]::TEXT[]),
+    -- bob: BEFORE the launch, huge, every town: stored raw but never counted. At the instant itself: counts.
+    t54.lrow('L1', 300, 'bob', aurora.ledger_launch() - INTERVAL '1 hour', 99999, 99, 99, 99, 99999, 99, aurora.ledger_towns()),
+    t54.lrow('L1', 400, 'bob', aurora.ledger_launch(), 10, 0, 0, 0, 0, 7, ARRAY[]::TEXT[]),
+    -- fay: 12 towns, then the 13th two hours later; the wilds and an unknown name are never towns
+    t54.lrow('L2',   0, 'fay', aurora.ledger_launch() + INTERVAL '3 hours', 0, 0, 2, 0, 60, 0,
+             (aurora.ledger_towns())[1:12] || ARRAY['The wilds', 'Atlantis']),
+    t54.lrow('L2', 100, 'fay', aurora.ledger_launch() + INTERVAL '5 hours', 0, 0, 0, 0, 60, 0,
+             ARRAY[(aurora.ledger_towns())[13], 'Muldraugh']),
+    -- zed (no players row): every town in one line, before fay's last one
+    t54.lrow('L2', 200, 'zed', aurora.ledger_launch() + INTERVAL '4 hours', 0, 0, 0, 0, 30, 0, aurora.ledger_towns())
+  ) AS rows;
 
 DO $$
 DECLARE
-  L TIMESTAMPTZ := aurora.ledger_launch();
   all13 TEXT[] := aurora.ledger_towns();
+  a JSONB;
 BEGIN
-  IF L <> TIMESTAMPTZ '2026-12-19 17:00:00+00' THEN RAISE EXCEPTION 'FAIL: launch instant is %', L; END IF;
+  IF aurora.ledger_launch() <> TIMESTAMPTZ '2026-12-19 17:00:00+00' THEN RAISE EXCEPTION 'FAIL: launch instant'; END IF;
   IF cardinality(all13) <> 13 OR 'The wilds' = ANY (all13) THEN RAISE EXCEPTION 'FAIL: town list %', all13; END IF;
 
-  INSERT INTO aurora.ledger_sums (server_id, file_name, line_offset, username, t, drive_m, fish, hunted, forage, active_s, healed, towns) VALUES
-    -- alice: three towns, fish 5 (ties carol), the most forage and, with carol, distance and time rivals
-    ('test-s', 'L1',   0, 'alice', L + INTERVAL '1 hour', 1000, 2, 0, 5,  300, 1, ARRAY['Muldraugh', 'Louisville']),
-    ('test-s', 'L1', 100, 'alice', L + INTERVAL '2 hours', 2000, 3, 0, 0, 600, 0, ARRAY['March Ridge', 'Louisville']),
-    -- carol (display name '' -> the username): fish 5 ties alice, time 1000 beats alice's 900
-    ('test-s', 'L1', 200, 'carol', L + INTERVAL '1 hour', 500, 5, 0, 0, 1000, 0, '{}'),
-    -- bob: BEFORE the launch, huge, every town: ignored. At the instant itself: counts.
-    ('test-s', 'L1', 300, 'bob', L - INTERVAL '1 hour', 99999, 99, 99, 99, 99999, 99, all13),
-    ('test-s', 'L1', 400, 'bob', L,                      10,    0,  0,  0,  0,     7,  '{}'),
-    -- fay: 12 towns, then the 13th two hours later; one unknown name and the wilds are never towns
-    ('test-s', 'L2',   0, 'fay', L + INTERVAL '3 hours', 0, 0, 2, 0, 60, 0,
-       (SELECT array_agg(x) FROM unnest(all13[1:12]) x) || ARRAY['The wilds', 'Atlantis']),
-    ('test-s', 'L2', 100, 'fay', L + INTERVAL '5 hours', 0, 0, 0, 0, 60, 0, ARRAY[all13[13], 'Muldraugh']),
-    -- zed (no players row): every town in one line, before fay's last one
-    ('test-s', 'L2', 200, 'zed', L + INTERVAL '4 hours', 0, 0, 0, 0, 30, 0, all13),
-    -- another server must never leak in
-    ('test-s2', 'L1',  0, 'mallory', L + INTERVAL '1 hour', 888888, 888, 888, 888, 888888, 888, all13);
-
-  RAISE NOTICE 'PASS ledger fixtures inserted';
+  a := aurora.ledger_apply('test-s', (SELECT rows FROM t55_rows));
+  -- 8 new lines, 7 counted: bob's pre-launch line is kept raw and adds nothing.
+  IF a IS DISTINCT FROM jsonb_build_object('new', 8, 'counted', 7) THEN RAISE EXCEPTION 'FAIL: first apply %', a; END IF;
+  -- Another server must never leak in.
+  PERFORM aurora.ledger_apply('test-s2', jsonb_build_array(
+    t54.lrow('L1', 0, 'mallory', aurora.ledger_launch() + INTERVAL '1 hour', 888888, 888, 888, 888, 888888, 888, aurora.ledger_towns())));
+  RAISE NOTICE 'PASS ledger_apply: new rows stored, only those at or after the floor counted';
 END $$;
 
 DO $$
 DECLARE
   j JSONB := aurora.season_records('test-s');
   k TEXT;
-  seen_before JSONB;
 BEGIN
   -- Every old key is still there, and every new one is present.
   FOREACH k IN ARRAY ARRAY[
@@ -623,10 +639,8 @@ BEGIN
     'most_injuries_healed', 'every_town'] LOOP
     IF NOT (j ? k) THEN RAISE EXCEPTION 'FAIL: season_records lost or lacks key %', k; END IF;
   END LOOP;
-  -- 034's answers did not move (the first death, the season kills of the current world).
   IF j->'first_death'->>'name' IS DISTINCT FROM 'Fay' THEN RAISE EXCEPTION 'FAIL: an old key changed: %', j->'first_death'; END IF;
 
-  -- Distance: alice 3000 m (bob's 99999 before the launch is out; his 10 at the instant is in).
   IF j->'most_distance_driven' IS DISTINCT FROM jsonb_build_object('name', 'Alice', 'meters', 3000) THEN
     RAISE EXCEPTION 'FAIL: most_distance_driven %', j->'most_distance_driven';
   END IF;
@@ -644,13 +658,11 @@ BEGIN
   IF j->'most_time_played' IS DISTINCT FROM jsonb_build_object('name', 'carol', 'seconds', 1000) THEN
     RAISE EXCEPTION 'FAIL: most_time_played %', j->'most_time_played';
   END IF;
-  -- Healed: bob 7 (his row at the launch instant); alice 1.
   IF j->'most_injuries_healed' IS DISTINCT FROM jsonb_build_object('name', 'Bob', 'count', 7) THEN
     RAISE EXCEPTION 'FAIL: most_injuries_healed %', j->'most_injuries_healed';
   END IF;
   RAISE NOTICE 'PASS ledger awards: sums per player, launch floor (before ignored, at counts), ties by username, display-name fallback, other server and old keys untouched';
 
-  -- The every-town list: zed (+4 h) before fay (+5 h); alice (3 towns) and bob (all towns, but before launch) are not on it.
   IF (j->'every_town'->>'towns')::int <> 13 THEN RAISE EXCEPTION 'FAIL: towns %', j->'every_town'; END IF;
   IF (SELECT jsonb_agg(f->>'name') FROM jsonb_array_elements(j->'every_town'->'finishers') f) IS DISTINCT FROM '["zed", "Fay"]'::jsonb THEN
     RAISE EXCEPTION 'FAIL: every_town finishers %', j->'every_town'->'finishers';
@@ -660,31 +672,69 @@ BEGIN
     RAISE EXCEPTION 'FAIL: finish times %', j->'every_town'->'finishers';
   END IF;
   RAISE NOTICE 'PASS every town: finishers earliest first, the finish is the line that completed the set, partial players, the wilds, unknown names and pre-launch rows out';
-
-  -- A replay of the same lines (same file and byte offset) cannot add a row, and adds nothing to a total.
-  INSERT INTO aurora.ledger_sums (server_id, file_name, line_offset, username, t, drive_m, towns)
-  VALUES ('test-s', 'L1', 0, 'alice', aurora.ledger_launch() + INTERVAL '1 hour', 1000, '{}')
-  ON CONFLICT DO NOTHING;
-  IF (SELECT count(*) FROM aurora.ledger_sums WHERE server_id = 'test-s') <> 8 THEN
-    RAISE EXCEPTION 'FAIL: a replayed line wrote a second row';
-  END IF;
-  IF aurora.season_records('test-s')->'most_distance_driven' IS DISTINCT FROM jsonb_build_object('name', 'Alice', 'meters', 3000) THEN
-    RAISE EXCEPTION 'FAIL: a replayed line changed a total';
-  END IF;
-  RAISE NOTICE 'PASS replay: the (server, file, byte offset) key refuses a second copy';
 END $$;
 
--- A wipe: a later current world starts every total from zero by itself. Server test-s3 has an
--- ended world and a current one that started two days after the launch.
+-- Replay: the same lines again change nothing; a batch of old and new lines adds only the new.
+DO $$
+DECLARE
+  before_totals JSONB := (SELECT jsonb_agg(to_jsonb(g) ORDER BY g.username) FROM aurora.ledger_totals g WHERE g.server_id = 'test-s');
+  a JSONB;
+BEGIN
+  a := aurora.ledger_apply('test-s', (SELECT rows FROM t55_rows));
+  IF a IS DISTINCT FROM jsonb_build_object('new', 0, 'counted', 0) THEN RAISE EXCEPTION 'FAIL: replay %', a; END IF;
+  a := aurora.ledger_apply('test-s', (SELECT rows FROM t55_rows) ||
+        jsonb_build_array(t54.lrow('L2', 300, 'alice', aurora.ledger_launch() + INTERVAL '6 hours', 0, 0, 0, 0, 0, 0, ARRAY['Echo Creek'])));
+  IF a IS DISTINCT FROM jsonb_build_object('new', 1, 'counted', 1) THEN RAISE EXCEPTION 'FAIL: partial replay %', a; END IF;
+  DELETE FROM aurora.ledger_sums WHERE server_id = 'test-s' AND file_name = 'L2' AND line_offset = 300;
+  -- The totals still equal the first apply plus alice's one town (no counters changed).
+  IF (SELECT jsonb_agg(to_jsonb(g) - 'towns_done_at' ORDER BY g.username) FROM aurora.ledger_totals g WHERE g.server_id = 'test-s')
+     IS DISTINCT FROM (SELECT jsonb_agg(e - 'towns_done_at' ORDER BY e->>'username') FROM jsonb_array_elements(before_totals) e) THEN
+    RAISE EXCEPTION 'FAIL: a replay changed a total';
+  END IF;
+  DELETE FROM aurora.ledger_town_visits WHERE server_id = 'test-s' AND username = 'alice' AND town = 'Echo Creek';
+  RAISE NOTICE 'PASS replay: a second copy of any line adds nothing to the raw rows or the totals';
+END $$;
+
+-- The incremental totals equal a rebuild from the raw rows.
+DO $$
+DECLARE
+  inc JSONB := (SELECT jsonb_agg(to_jsonb(g) ORDER BY g.username) FROM aurora.ledger_totals g WHERE g.server_id = 'test-s' AND g.world_id = 'w2');
+  reb JSONB;
+BEGIN
+  PERFORM aurora.ledger_rebuild('test-s');
+  reb := (SELECT jsonb_agg(to_jsonb(g) ORDER BY g.username) FROM aurora.ledger_totals g WHERE g.server_id = 'test-s' AND g.world_id = 'w2');
+  IF inc IS DISTINCT FROM reb THEN RAISE EXCEPTION 'FAIL: rebuild differs from the incremental totals: % vs %', inc, reb; END IF;
+  RAISE NOTICE 'PASS ledger_rebuild equals the incremental totals';
+END $$;
+
+-- The public call never reads the raw table: with ledger_sums out of the way it answers the same.
+ALTER TABLE aurora.ledger_sums RENAME TO ledger_sums_away;
+DO $$
+BEGIN
+  IF aurora.season_records('test-s')->'most_distance_driven' IS DISTINCT FROM jsonb_build_object('name', 'Alice', 'meters', 3000)
+     OR jsonb_array_length(aurora.season_records('test-s')->'every_town'->'finishers') <> 2 THEN
+    RAISE EXCEPTION 'FAIL: season_records needs ledger_sums';
+  END IF;
+  RAISE NOTICE 'PASS cost: season_records reads ledger_totals only, never the raw rows';
+END $$;
+ALTER TABLE aurora.ledger_sums_away RENAME TO ledger_sums;
+
+-- A wipe: a later current world starts every total from zero by itself, even for a late line.
 INSERT INTO aurora.servers (id, name, first_seen, last_seen) VALUES
   ('test-s3', 'Wipe Test Server', TIMESTAMPTZ '2026-01-01 00:00:00+00', NOW());
 INSERT INTO aurora.worlds (server_id, world_id, seq, status, detected_by, started_at, ended_at) VALUES
-  ('test-s3', 'wa', 1, 'ended',   'migration', TIMESTAMPTZ '2026-12-01 00:00:00+00', aurora.ledger_launch() + INTERVAL '2 days'),
-  ('test-s3', 'wb', 2, 'current', 'exporter',  aurora.ledger_launch() + INTERVAL '2 days', NULL);
+  ('test-s3', 'wa', 1, 'current', 'migration', TIMESTAMPTZ '2026-12-01 00:00:00+00', NULL);
+UPDATE aurora.servers SET current_world_id = 'wa' WHERE id = 'test-s3';
+SELECT aurora.ledger_apply('test-s3', jsonb_build_array(
+  t54.lrow('L1', 0, 'old', aurora.ledger_launch() + INTERVAL '1 day', 5000, 50, 0, 0, 0, 0, aurora.ledger_towns())));
+UPDATE aurora.worlds SET status = 'ended', ended_at = aurora.ledger_launch() + INTERVAL '2 days' WHERE server_id = 'test-s3' AND world_id = 'wa';
+INSERT INTO aurora.worlds (server_id, world_id, seq, status, detected_by, started_at, ended_at) VALUES
+  ('test-s3', 'wb', 2, 'current', 'exporter', aurora.ledger_launch() + INTERVAL '2 days', NULL);
 UPDATE aurora.servers SET current_world_id = 'wb' WHERE id = 'test-s3';
-INSERT INTO aurora.ledger_sums (server_id, file_name, line_offset, username, t, drive_m, fish, towns) VALUES
-  ('test-s3', 'L1',   0, 'old', aurora.ledger_launch() + INTERVAL '1 day',  5000, 50, aurora.ledger_towns()),
-  ('test-s3', 'L1', 100, 'new', aurora.ledger_launch() + INTERVAL '3 days', 1,    1,  '{}');
+-- A late line from before the wipe, read after it, and a line from the new world.
+SELECT aurora.ledger_apply('test-s3', jsonb_build_array(
+  t54.lrow('L1', 100, 'late', aurora.ledger_launch() + INTERVAL '36 hours', 777, 7, 0, 0, 0, 0, ARRAY[]::TEXT[]),
+  t54.lrow('L1', 200, 'new',  aurora.ledger_launch() + INTERVAL '3 days', 1, 1, 0, 0, 0, 0, ARRAY[]::TEXT[])));
 
 DO $$
 DECLARE
@@ -695,50 +745,68 @@ BEGIN
      OR jsonb_array_length(j->'every_town'->'finishers') <> 0 THEN
     RAISE EXCEPTION 'FAIL: a wipe did not start the Ledger totals from zero: %', j;
   END IF;
-  RAISE NOTICE 'PASS wipe: only lines at or after the current world''s start count';
+  IF NOT EXISTS (SELECT 1 FROM aurora.ledger_totals WHERE server_id = 'test-s3' AND world_id = 'wa' AND username = 'old' AND fish = 50) THEN
+    RAISE EXCEPTION 'FAIL: the old world''s totals were touched';
+  END IF;
+  RAISE NOTICE 'PASS wipe: only lines at or after the current world''s start count; the old world''s totals stay';
 END $$;
 
--- Before the launch the world that is current started earlier but nothing counts; a world that
--- started after the launch is the floor itself. A server with no ledger rows answers empty, not null.
+-- After an undo reopens the older world, a rebuild brings back its totals (and its late line).
+UPDATE aurora.servers SET current_world_id = 'wa' WHERE id = 'test-s3';
+UPDATE aurora.worlds SET status = 'void' WHERE server_id = 'test-s3' AND world_id = 'wb';
+UPDATE aurora.worlds SET status = 'current', ended_at = NULL WHERE server_id = 'test-s3' AND world_id = 'wa';
+SELECT aurora.ledger_rebuild('test-s3');
 DO $$
 DECLARE
-  j JSONB := aurora.season_records('test-s2');
+  j JSONB := aurora.season_records('test-s3');
 BEGIN
-  -- test-s2's current world is w1 (undo, section 8) which started 2026-09-01: the launch is the floor.
-  IF (j->'most_distance_driven'->>'meters')::int <> 888888 THEN RAISE EXCEPTION 'FAIL: test-s2 %', j->'most_distance_driven'; END IF;
-  j := aurora.season_records('test-s-none');
-  IF j->'most_fish_caught' IS NOT NULL AND j->'most_fish_caught' <> 'null'::jsonb THEN RAISE EXCEPTION 'FAIL: unknown server %', j; END IF;
-  IF jsonb_array_length(j->'every_town'->'finishers') <> 0 THEN RAISE EXCEPTION 'FAIL: unknown server list'; END IF;
-  RAISE NOTICE 'PASS floor on a world older than the launch, and an unknown server answers empty keys';
+  IF j->'most_distance_driven' IS DISTINCT FROM jsonb_build_object('name', 'old', 'meters', 5000)
+     OR jsonb_array_length(j->'every_town'->'finishers') <> 1 THEN
+    RAISE EXCEPTION 'FAIL: rebuild after an undo: %', j;
+  END IF;
+  RAISE NOTICE 'PASS rebuild after an undo: the reopened world''s totals come back from the raw rows';
+END $$;
+
+-- An unknown server answers empty keys, never an error.
+DO $$
+DECLARE
+  j JSONB := aurora.season_records('test-s-none');
+BEGIN
+  IF j->'most_fish_caught' IS DISTINCT FROM 'null'::jsonb OR jsonb_array_length(j->'every_town'->'finishers') <> 0 THEN
+    RAISE EXCEPTION 'FAIL: unknown server %', j;
+  END IF;
+  RAISE NOTICE 'PASS an unknown server answers empty keys';
 END $$;
 
 -- Grants: clients read season_records() only. The tables and the helpers are closed.
 DO $$
 DECLARE
   r TEXT;
+  t TEXT;
+  f TEXT;
 BEGIN
   FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
-    IF has_table_privilege(r, 'aurora.ledger_sums', 'SELECT') OR has_table_privilege(r, 'aurora.ledger_cursor', 'SELECT')
-       OR has_table_privilege(r, 'aurora.ledger_sums', 'INSERT') OR has_table_privilege(r, 'aurora.ledger_cursor', 'INSERT') THEN
-      RAISE EXCEPTION 'FAIL: % can touch a ledger table', r;
-    END IF;
-    IF has_function_privilege(r, 'aurora.ledger_records(text)', 'EXECUTE')
-       OR has_function_privilege(r, 'aurora.ledger_towns()', 'EXECUTE')
-       OR has_function_privilege(r, 'aurora.ledger_launch()', 'EXECUTE') THEN
-      RAISE EXCEPTION 'FAIL: % can execute a ledger function', r;
-    END IF;
+    FOREACH t IN ARRAY ARRAY['ledger_sums', 'ledger_cursor', 'ledger_totals', 'ledger_town_visits'] LOOP
+      IF has_table_privilege(r, 'aurora.' || t, 'SELECT') OR has_table_privilege(r, 'aurora.' || t, 'INSERT')
+         OR has_table_privilege(r, 'aurora.' || t, 'UPDATE') OR has_table_privilege(r, 'aurora.' || t, 'DELETE') THEN
+        RAISE EXCEPTION 'FAIL: % can touch %', r, t;
+      END IF;
+    END LOOP;
+    FOREACH f IN ARRAY ARRAY['aurora.ledger_records(text)', 'aurora.ledger_towns()', 'aurora.ledger_launch()',
+                             'aurora.ledger_apply(text, jsonb)', 'aurora.ledger_rebuild(text)', 'aurora.ledger_floor(text)'] LOOP
+      IF has_function_privilege(r, f, 'EXECUTE') THEN RAISE EXCEPTION 'FAIL: % can execute %', r, f; END IF;
+      IF NOT has_function_privilege('service_role', f, 'EXECUTE') THEN RAISE EXCEPTION 'FAIL: service_role cannot execute %', f; END IF;
+    END LOOP;
     IF NOT has_function_privilege(r, 'aurora.season_records(text)', 'EXECUTE') THEN
       RAISE EXCEPTION 'FAIL: % cannot execute season_records', r;
     END IF;
   END LOOP;
-  IF NOT has_table_privilege('service_role', 'aurora.ledger_sums', 'INSERT')
-     OR NOT has_table_privilege('service_role', 'aurora.ledger_cursor', 'UPDATE') THEN
-    RAISE EXCEPTION 'FAIL: service_role cannot write the ledger tables';
-  END IF;
-  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'aurora.ledger_sums'::regclass)
-     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'aurora.ledger_cursor'::regclass) THEN
-    RAISE EXCEPTION 'FAIL: row level security is off on a ledger table';
-  END IF;
+  FOREACH t IN ARRAY ARRAY['ledger_sums', 'ledger_cursor', 'ledger_totals', 'ledger_town_visits'] LOOP
+    IF NOT has_table_privilege('service_role', 'aurora.' || t, 'INSERT') THEN RAISE EXCEPTION 'FAIL: service_role cannot write %', t; END IF;
+    IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = ('aurora.' || t)::regclass) THEN
+      RAISE EXCEPTION 'FAIL: row level security is off on %', t;
+    END IF;
+  END LOOP;
   RAISE NOTICE 'PASS grants: ledger tables and helpers closed to clients, season_records open, RLS on';
 END $$;
 

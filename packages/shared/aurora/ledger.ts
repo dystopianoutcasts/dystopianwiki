@@ -56,6 +56,8 @@ export interface LedgerSum {
   healed: number;
   /** Named towns (LEDGER_TOWNS) whose `tw` counter was above zero, in LEDGER_TOWNS order. */
   towns: string[];
+  /** Counters this line carried over their cap (LEDGER_CAPS) and were clamped to it. Empty for a normal line. */
+  clamped: string[];
 }
 
 /** A kept line and where it sits in the file. */
@@ -73,15 +75,32 @@ export interface LedgerStats {
   beforeFloor: number;
   /** `sum` lines with nothing to count, or that are malformed. */
   skipped: number;
+  /** Kept lines with at least one counter clamped to its cap. */
+  clamped: number;
+  /** Lines longer than a whole read, skipped so the cursor can pass them (ledger-tail.ts). */
+  oversize: number;
 }
 
 export function emptyLedgerStats(): LedgerStats {
-  return { lines: 0, kept: 0, beforeFloor: 0, skipped: 0 };
+  return { lines: 0, kept: 0, beforeFloor: 0, skipped: 0, clamped: 0, oversize: 0 };
 }
 
 const LINE = /^\s*(?:\[[^\]]*\]\s*)*M1\s+(\{.*\})\s*\.?\s*$/;
 const MAX_COUNT = 2_000_000_000;
-const MAX_ACTIVE_S = 86_400;
+
+/**
+ * Plausibility caps for ONE sum line, in one place (owner review, 2026-12-15). A window is about
+ * 5 real minutes, or shorter (a leave or a death). A counter over its cap is clamped to the cap
+ * and the line is counted in stats.clamped, so one bad or hostile line cannot become the record.
+ * The caps are generous: well above anything a real window produces.
+ *   activeS  600 s    twice the window, slack for a late line (win - gap is wall seconds)
+ *   driveM   30000 m  5 minutes at 250 km/h is about 21 km
+ *   fish     100      per window
+ *   hunted   100      per window
+ *   forage   300      per window
+ *   healed   100      per window (all kinds and parts together)
+ */
+export const LEDGER_CAPS = { activeS: 600, driveM: 30_000, fish: 100, hunted: 100, forage: 300, healed: 100 } as const;
 const NAME_MAX = 64;
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -126,18 +145,24 @@ export function parseLedgerLine(line: string, floorMs: number): { sum: LedgerSum
 
   const win = count(raw.win);
   const gap = count(raw.gap);
-  const activeS = Math.min(MAX_ACTIVE_S, Math.max(0, win - gap));
 
+  const clamped: string[] = [];
+  const cap = (name: keyof typeof LEDGER_CAPS, value: number): number => {
+    if (value <= LEDGER_CAPS[name]) return value;
+    clamped.push(name);
+    return LEDGER_CAPS[name];
+  };
   const sum: LedgerSum = {
     username: u,
     t: Math.floor(t),
-    driveM: count(drv.m),
-    fish: count(world.fish),
-    hunted: count(world.hunt),
-    forage: count(world.forage),
-    activeS,
-    healed: Math.min(MAX_COUNT, healed),
+    driveM: cap('driveM', count(drv.m)),
+    fish: cap('fish', count(world.fish)),
+    hunted: cap('hunted', count(world.hunt)),
+    forage: cap('forage', count(world.forage)),
+    activeS: cap('activeS', Math.max(0, win - gap)),
+    healed: cap('healed', Math.min(MAX_COUNT, healed)),
     towns,
+    clamped,
   };
   const any = sum.driveM + sum.fish + sum.hunted + sum.forage + sum.activeS + sum.healed + sum.towns.length;
   return any === 0 ? { skip: 'empty' } : { sum };
@@ -176,6 +201,7 @@ export function readLedgerChunk(bytes: Uint8Array, baseOffset: number, floorMs: 
       const r = parseLedgerLine(text, floorMs);
       if ('sum' in r) {
         stats.kept++;
+        if (r.sum.clamped.length > 0) stats.clamped++;
         lines.push({ ...r.sum, offset: baseOffset + start });
       } else if (r.skip === 'before-floor') {
         stats.beforeFloor++;
