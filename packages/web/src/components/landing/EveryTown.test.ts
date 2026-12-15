@@ -1,0 +1,63 @@
+/**
+ * "Visited every town" (migration 055): a list, not an award. EveryTownList has no hooks, so
+ * it renders with ./staticMarkup.
+ * node:test, run with `npx tsx --test src/components/landing/EveryTown.test.ts` from packages/web.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createElement } from 'react'
+import { EVERY_TOWN_EMPTY, EVERY_TOWN_TITLE, SEASON_TOWNS, everyTownLead, parseSeasonRecords } from '../../lib/seasonRecords'
+import { EveryTownList } from './EveryTown'
+import { staticMarkup } from './staticMarkup'
+
+const render = (data: Parameters<typeof EveryTownList>[0]['data']) =>
+  staticMarkup(createElement(EveryTownList, { data, titleId: 't1' }))
+
+test('no data, or no finisher: the title, the one-sentence rule and a plain "no one yet" line', () => {
+  for (const data of [null, parseSeasonRecords({ every_town: { towns: 13, finishers: [] } })?.everyTown ?? null]) {
+    const html = render(data)
+    assert.ok(html.includes(EVERY_TOWN_TITLE))
+    assert.ok(html.includes(EVERY_TOWN_EMPTY))
+    assert.ok(!html.includes('<ul'), 'no empty list element')
+    assert.ok(html.includes('every-town__lead'))
+  }
+  assert.equal(EVERY_TOWN_EMPTY, 'No one has finished yet.')
+})
+
+test('the lead says what the list is and how to join, and names every town', () => {
+  const lead = everyTownLead(13)
+  assert.equal(lead.split('. ').length, 1, 'one sentence')
+  assert.ok(lead.includes('all 13 towns') && lead.includes('earliest finisher first'))
+  for (const town of SEASON_TOWNS) assert.ok(lead.includes(town), town)
+})
+
+test('finishers show in the order given with the day they finished, as readable text', () => {
+  const r = parseSeasonRecords({
+    every_town: {
+      towns: 13,
+      finishers: [
+        { name: 'Roadie', t: new Date(2026, 11, 21, 18, 30).toISOString() },
+        { name: 'Lifer', t: new Date(2026, 11, 23, 9, 5).toISOString() },
+        { name: 'NoDate', t: null },
+      ],
+    },
+  })
+  const html = render(r?.everyTown ?? null)
+  assert.ok(html.indexOf('Roadie') < html.indexOf('Lifer'))
+  assert.ok(html.includes('finished <time dateTime="'))
+  assert.ok(html.includes('>Dec 21<') && html.includes('>Dec 23<'))
+  assert.ok(html.includes('NoDate'))
+  assert.ok(html.includes('<ul class="every-town__list" aria-labelledby="t1">'))
+  assert.ok(!html.includes('No one has finished yet.'))
+  // Nothing needs a hover or a key: no handlers, no tabindex, no title attribute.
+  assert.ok(!/tabindex|title=|onclick/i.test(html))
+})
+
+test('the list shows on the home section and the records page, and the saved season 1 page gates it', () => {
+  const home = readFileSync(new URL('./SeasonRecords.tsx', import.meta.url), 'utf8')
+  assert.equal((home.match(/<EveryTownBlock/g) ?? []).length, 2, 'teaser and live section')
+  const page = readFileSync(new URL('../../pages/RecordsPage.tsx', import.meta.url), 'utf8')
+  assert.ok(/hasLedger === true && <EveryTownBlock/.test(page), 'archive shows it only with Ledger data')
+  assert.ok(/awardCards\(archive\.records, \{ archive: true \}\)/.test(page), 'archive cards')
+})

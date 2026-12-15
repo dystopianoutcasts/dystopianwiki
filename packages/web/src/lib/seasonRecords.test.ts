@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test, beforeEach } from 'node:test'
 import {
   NO_ONE,
+  SEASON_TOWNS,
+  formatMiles,
+  formatPlayTime,
   SEASON_RECORDS_FN,
   SEASON_RETRY_MS,
   awardCards,
@@ -27,6 +31,19 @@ const FULL = {
   most_skills_one_life: { name: 'Hokalt', skills: 157, life_no: 1, alive: false },
   most_skills_alive: { name: 'Skye', skills: 92, life_no: 2 },
   biggest_faction: { name: 'The Outcasts', tag: 'OUT', owner_name: 'Rax', members: 7 },
+  most_distance_driven: { name: 'Roadie', meters: 32187 },
+  most_fish_caught: { name: 'Angler', count: 41 },
+  most_animals_hunted: { name: 'Hunter', count: 1 },
+  most_foraging_finds: { name: 'Forager', count: 230 },
+  most_time_played: { name: 'Lifer', seconds: 453_900 },
+  most_injuries_healed: { name: 'Medic', count: 12 },
+  every_town: {
+    towns: 13,
+    finishers: [
+      { name: 'Roadie', t: new Date(2026, 11, 21, 18, 30).toISOString() },
+      { name: 'Lifer', t: new Date(2026, 11, 23, 9, 5).toISOString() },
+    ],
+  },
 }
 
 const EMPTY = {
@@ -117,7 +134,7 @@ test('formatWhen and formatDate: local date and 12-hour time', () => {
   assert.equal(formatDate(undefined), '')
 })
 
-test('cards: a full fixture, ten cards, the "most" records first and the one-time firsts last', () => {
+test('cards: a full fixture, sixteen cards, the "most" records first and the one-time firsts last', () => {
   const cards = awardCards(parseSeasonRecords(FULL))
   assert.deepEqual(
     cards.map((c) => c.title),
@@ -130,6 +147,12 @@ test('cards: a full fixture, ten cards, the "most" records first and the one-tim
       'Most skill levels, alive now',
       'Longest life this season',
       'Longest living survivor',
+      'Most distance driven',
+      'Most fish caught',
+      'Most animals hunted',
+      'Most foraging finds',
+      'Most time played',
+      'Most injuries healed',
       'First kill of the season',
       'First death of the season',
     ],
@@ -145,19 +168,99 @@ test('cards: a full fixture, ten cards, the "most" records first and the one-tim
       ['Skye', '92 skill levels', 'life 2'],
       ['Hokalt', '4 days 0 h', 'ended'],
       ['Skye', '2 days 2 h', ''],
+      ['Roadie', '20 miles', ''],
+      ['Angler', '41 fish', ''],
+      ['Hunter', '1 animal', ''],
+      ['Forager', '230 finds', ''],
+      ['Lifer', '126 h 5 min', ''],
+      ['Medic', '12 injuries', ''],
       ['Fanare', 'Oct 3, 12:10 AM', ''],
       ['Rax', 'survived 2 h', 'Oct 3'],
     ],
   )
-  assert.equal(cards[8].mapHref, '/map/?x=8300&y=11700&zoom=15')
-  assert.equal(cards[9].mapHref, '/map/?x=8350&y=11750&zoom=15')
-  assert.deepEqual(cards.slice(0, 8).map((c) => c.mapHref), [null, null, null, null, null, null, null, null])
+  assert.equal(cards[14].mapHref, '/map/?x=8300&y=11700&zoom=15')
+  assert.equal(cards[15].mapHref, '/map/?x=8350&y=11750&zoom=15')
+  assert.deepEqual(cards.slice(0, 14).map((c) => c.mapHref), Array(14).fill(null))
 })
 
-test('cards: an empty fixture and a missing answer give ten "No one yet" cards', () => {
+test('cards: the six Ledger cards sit with the "most" cards, before the two firsts, never after', () => {
+  const keys = awardCards(null).map((c) => c.key)
+  assert.deepEqual(keys.slice(-2), ['first-kill', 'first-death'])
+  assert.deepEqual(keys.slice(8, 14), [
+    'most-distance-driven',
+    'most-fish-caught',
+    'most-animals-hunted',
+    'most-foraging-finds',
+    'most-time-played',
+    'most-injuries-healed',
+  ])
+})
+
+test('cards: a saved season without Ledger data keeps its ten cards; with Ledger data it shows sixteen', () => {
+  // Season 1's saved JSON has no Ledger keys at all (not null ones).
+  const old: Record<string, unknown> = { ...FULL }
+  for (const k of ['most_distance_driven', 'most_fish_caught', 'most_animals_hunted', 'most_foraging_finds', 'most_time_played', 'most_injuries_healed', 'every_town']) delete old[k]
+  const season1 = parseSeasonRecords(old)
+  assert.ok(season1)
+  assert.equal(season1.hasLedger, false)
+  const cards = awardCards(season1, { archive: true })
+  assert.equal(cards.length, 10)
+  assert.ok(!cards.some((c) => c.key === 'most-fish-caught'))
+  assert.equal(awardCards(parseSeasonRecords(FULL), { archive: true }).length, 16)
+  // The live page and the teaser always show sixteen, empty or not.
+  assert.equal(awardCards(season1).length, 16)
+  assert.equal(awardCards(null).length, 16)
+})
+
+test('parse: the Ledger keys, and a broken one is dropped alone', () => {
+  const r = parseSeasonRecords({
+    ...FULL,
+    most_fish_caught: { name: 'Angler', count: 'lots' },
+    most_animals_hunted: { name: 'Hunter', count: 0 },
+    most_time_played: { name: ' ', seconds: 5 },
+    every_town: { towns: 13, finishers: [{ name: 'A', t: 'nope' }, { t: '2026-12-21T00:00:00Z' }, 'x', { name: 'B', t: '2026-12-22T00:00:00Z' }] },
+  })
+  assert.ok(r)
+  assert.equal(r.hasLedger, true)
+  assert.deepEqual(r.mostDistanceDriven, { name: 'Roadie', meters: 32187 })
+  assert.equal(r.mostFishCaught, null)
+  assert.equal(r.mostAnimalsHunted, null)
+  assert.equal(r.mostTimePlayed, null)
+  assert.equal(r.mostInjuriesHealed?.count, 12)
+  assert.deepEqual(r.everyTown, { towns: 13, finishers: [{ name: 'A', t: null }, { name: 'B', t: '2026-12-22T00:00:00Z' }] })
+})
+
+test('formatMiles and formatPlayTime', () => {
+  assert.equal(formatMiles(32187), '20 miles')
+  assert.equal(formatMiles(1609.344), '1 mile')
+  assert.equal(formatMiles(20_000_000), '12,427 miles')
+  assert.equal(formatMiles(8000), '5 miles')
+  assert.equal(formatMiles(50), '164 feet')
+  assert.equal(formatMiles(0), '0 miles')
+  assert.equal(formatPlayTime(30), 'Under a minute')
+  assert.equal(formatPlayTime(45 * 60), '45 min')
+  assert.equal(formatPlayTime(3600), '1 h 0 min')
+  assert.equal(formatPlayTime(453_900), '126 h 5 min')
+})
+
+test('the town list is one constant of 13 and matches the mod file, the SQL and the ingest', () => {
+  assert.equal(SEASON_TOWNS.length, 13)
+  assert.ok(!SEASON_TOWNS.includes('The wilds'))
+  const sql = readFileSync(new URL('../../../../supabase/migrations/055_aurora_ledger_records.sql', import.meta.url), 'utf8')
+  const fn = /FUNCTION aurora\.ledger_towns\(\)[\s\S]*?ARRAY\[([\s\S]*?)\]/.exec(sql)
+  assert.ok(fn, 'ledger_towns in 055')
+  const inSql = [...fn[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+  assert.deepEqual(inSql, [...SEASON_TOWNS])
+  const ingest = readFileSync(new URL('../../../shared/aurora/ledger.ts', import.meta.url), 'utf8')
+  const arr = /LEDGER_TOWNS: readonly string\[\] = \[([\s\S]*?)\]/.exec(ingest)
+  assert.ok(arr, 'LEDGER_TOWNS in ledger.ts')
+  assert.deepEqual([...arr[1].matchAll(/'([^']+)'/g)].map((m) => m[1]), [...SEASON_TOWNS])
+})
+
+test('cards: an empty fixture and a missing answer give sixteen "No one yet" cards', () => {
   for (const r of [parseSeasonRecords(EMPTY), null]) {
     const cards = awardCards(r)
-    assert.equal(cards.length, 10)
+    assert.equal(cards.length, 16)
     for (const c of cards) {
       assert.equal(c.holder, NO_ONE)
       assert.equal(c.value, '')

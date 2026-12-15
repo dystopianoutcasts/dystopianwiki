@@ -14,6 +14,7 @@ import { Layout } from '../components/layout/Layout'
 import { SEOHead } from '../components/seo/SEOHead'
 import { LocalTime } from '../components/common/LocalTime'
 import { AwardGrid, LiveSeasonRecords, NextSeasonRecords } from '../components/landing/SeasonRecords'
+import { EveryTownBlock } from '../components/landing/EveryTown'
 import { Leaderboard, LeaderboardPanel } from '../components/landing/Leaderboard'
 import { useNow } from '../hooks/useNow'
 import { formatHoursSurvived } from '../lib/homeSummary'
@@ -80,7 +81,8 @@ function ArchivedSeason({ season }: { season: number }) {
           <p className="home-section__lead">
             Frozen as they stood when they were saved. &quot;Alive now&quot; means alive at that moment.
           </p>
-          <AwardGrid cards={awardCards(archive.records)} />
+          <AwardGrid cards={awardCards(archive.records, { archive: true })} />
+          {archive.records?.hasLedger === true && <EveryTownBlock data={archive.records.everyTown} />}
         </div>
       </section>
 

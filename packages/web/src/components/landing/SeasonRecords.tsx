@@ -13,12 +13,14 @@ import {
   seasonRecordsHref,
 } from '../../lib/season';
 import { LocalTime } from '../common/LocalTime';
+import { EveryTownBlock } from './EveryTown';
 import '../../styles/components/home-sections.css';
 import '../../styles/components/season-records.css';
 import '../../styles/components/season.css';
 
-// "Season <n> records": ten awards for the current world (season_records(), 034 and 042),
-// each per-character record all-time and among the living.
+// "Season <n> records": sixteen awards for the current world (season_records(), 034, 042 and
+// 055), each per-character record all-time and among the living, then the "Visited every town"
+// list (055). A saved season without Ledger data shows its ten awards and no list.
 // Before the function exists every card reads "No one yet".
 //
 // Season 2 (owner, 2026-12-01): until the launch instant the section is Season 2's
@@ -27,7 +29,7 @@ import '../../styles/components/season.css';
 
 export const UP_FOR_GRABS = 'Up for grabs';
 
-/** The ten award cards. Also used by /records and the season archives. */
+/** The award cards. Also used by /records and the season archives. */
 export function AwardGrid({ cards, emptyHolder = NO_ONE }: { cards: readonly AwardCard[]; emptyHolder?: string }) {
   return (
     <ul className="season-records">
@@ -70,6 +72,7 @@ export function NextSeasonRecords({ now }: { now: Date }) {
           award below is up for grabs.
         </p>
         <AwardGrid cards={awardCards(null)} emptyHolder={UP_FOR_GRABS} />
+        <EveryTownBlock data={null} />
         <p className="season-next__links">
           <Link className="home-section__more-link" to={seasonRecordsHref(PREVIOUS_SEASON)}>
             See Season {PREVIOUS_SEASON}&apos;s records
@@ -99,6 +102,7 @@ export function LiveSeasonRecords({ linkToRecords = true }: { linkToRecords?: bo
         </h2>
         <p className="home-section__lead">Records for the current season; a wipe starts a new one.</p>
         <AwardGrid cards={awardCards(records)} />
+        <EveryTownBlock data={records?.everyTown ?? null} />
         {unavailable && <p className="home-section__note">{UNAVAILABLE_LINE}</p>}
         {linkToRecords && (
           <p className="season-next__links">
