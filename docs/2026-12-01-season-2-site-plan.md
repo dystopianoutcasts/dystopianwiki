@@ -112,6 +112,30 @@ After either step, check: the home page says "World 4 since Dec 19", `/records` 
 
 Season 1's final copy: `season-snapshot.ts --final` refuses once the server is on another world, and it is. An uncommitted `season-1.json` and `season-1-races.json` marked final (captured 2026-12-01 14:17 UTC, written 2026-12-04) sit in the working copy from another session; the live site still serves the 13:22 UTC copy and says "The final copy is taken when Season 1 closes".
 
+## 3b. New records from the Ledger (owner, 2026-12-15)
+
+Owner asks, 2026-12-15: the "most" awards first and the one-time firsts last (live, `8f66b84`); new records from
+what Outcast Ledger counts, but not kills by weapon, deaths by cause or bites survived; injuries healed count only
+wounds that began after spawn; towns visited is a list players join, not an award.
+
+Built and live on the site (source `145f649`, `116049e`, `8c59ae3`, `b31fa58`; deploy `f344a9c`, chunk `index-BQwTmJ5X.js`):
+- Six cards: Most distance driven, fish caught, animals hunted, foraging finds, time played, injuries healed.
+- "Visited every town": the 13 towns of the Ledger's `LG_Towns.lua`, earliest finisher first.
+- Before launch every card reads "Up for grabs". After launch they read "No one yet" until the steps below are done.
+
+Still to switch on, in order:
+- [ ] Owner: run `supabase/migrations/055_aurora_ledger_records.sql` as postgres in the SQL editor (safe to run twice).
+- [ ] Deploy the `aurora-ingest` edge function (it skips the Ledger with a note until 055 exists). Its new code was
+  never type-checked with Deno; watch its first run's log.
+- [ ] Owner: upload Outcast Ledger 0.4.01 (staged 2026-12-15 from `1e076a8791` in the mods repo) and restart Main.
+  Until then the injuries-healed card stays empty; the other five and the list need only the first two steps.
+- [ ] In the real project, run the three blocks of `supabase/tests/aurora_season_records.sql` the local container
+  could not (the anon permission block, sections 7 and 8).
+- After any `undo_new_world`: `select aurora.ledger_rebuild('outcasts-main');`
+
+Limits: nothing before the launch instant counts (ingest and SQL both cut it); play between a wipe and the new
+world being registered is not counted; the page was checked at 1366 px only (headless Edge cannot go under 500 px).
+
 ## 4. Decisions for the owner
 
 - **D1. `v1`.** Recommended: no `v1` in page addresses; add-only changes for our own data functions; `/api/v1/` only if we open a public API. (Section 1.) Not objected to.
