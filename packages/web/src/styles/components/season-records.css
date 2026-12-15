@@ -20,8 +20,10 @@
   .season-records > .season-card { --season-cols: 2; }
 }
 
-/* Two or four columns, never three: the cards come in pairs (all-time, then alive now;
-   lib/seasonRecords.ts awardCards), and an even count keeps each pair on one row. */
+/* Columns by the grid's own width: 1 below 560px, 2 from 560px, 4 from 1040px. There is no
+   three-column width, so the 16 cards (and a Season 1 copy's 10) never leave one orphan card:
+   16 fills 8 rows of 2 or 4 rows of 4, and 10 ends on a centred row of 2 at four columns
+   (the container's justify-content: center). */
 @container (min-width: 1040px) {
   .season-records > .season-card { --season-cols: 4; }
 }
@@ -168,4 +170,29 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   white-space: nowrap;
+}
+
+.every-town__more {
+  margin: var(--spacing-3) 0 0;
+  text-align: center;
+}
+
+.every-town__button {
+  min-height: 44px;
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.every-town__button:hover {
+  color: var(--color-link-hover);
+}
+
+.every-town__button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }

@@ -478,13 +478,21 @@ export function sectionTitle(worldSeq: number | null | undefined): string {
 export const EVERY_TOWN_TITLE = 'Visited every town'
 export const EVERY_TOWN_EMPTY = 'No one has finished yet.'
 
+/** The finisher list shows this many names until the viewer asks for all of them. */
+export const EVERY_TOWN_SHOWN = 50
+
+/** The names to show: the first EVERY_TOWN_SHOWN, or all of them once expanded. */
+export function visibleFinishers(finishers: readonly TownFinisher[], expanded: boolean): readonly TownFinisher[] {
+  return expanded || finishers.length <= EVERY_TOWN_SHOWN ? finishers : finishers.slice(0, EVERY_TOWN_SHOWN)
+}
+
 /** What the list is and how to get on it, in one sentence. */
 export function everyTownLead(towns: number = SEASON_TOWNS.length): string {
   const list = SEASON_TOWNS.join(', ')
   return `Be in all ${towns} towns this season (${list}) and you join this list, earliest finisher first.`
 }
 
-export const UNAVAILABLE_LINE ='Records start counting when the season tracker goes live.'
+export const UNAVAILABLE_LINE = 'Records start counting when the season tracker goes live.'
 
 export interface SeasonResult {
   records: SeasonRecords | null

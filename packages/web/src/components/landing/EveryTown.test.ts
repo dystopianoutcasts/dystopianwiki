@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createElement } from 'react'
-import { EVERY_TOWN_EMPTY, EVERY_TOWN_TITLE, SEASON_TOWNS, everyTownLead, parseSeasonRecords } from '../../lib/seasonRecords'
+import { EVERY_TOWN_EMPTY, EVERY_TOWN_SHOWN, EVERY_TOWN_TITLE, SEASON_TOWNS, everyTownLead, parseSeasonRecords } from '../../lib/seasonRecords'
 import { EveryTownList } from './EveryTown'
 import { staticMarkup } from './staticMarkup'
 
@@ -60,4 +60,36 @@ test('the list shows on the home section and the records page, and the saved sea
   const page = readFileSync(new URL('../../pages/RecordsPage.tsx', import.meta.url), 'utf8')
   assert.ok(/hasLedger === true && <EveryTownBlock/.test(page), 'archive shows it only with Ledger data')
   assert.ok(/awardCards\(archive\.records, \{ archive: true \}\)/.test(page), 'archive cards')
+})
+
+const many = (n: number) =>
+  parseSeasonRecords({
+    every_town: { towns: 13, finishers: Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, t: new Date(2026, 11, 21, 12, i).toISOString() })) },
+  })?.everyTown ?? null
+const renderMany = (n: number, expanded: boolean) =>
+  staticMarkup(createElement(EveryTownList, { data: many(n), titleId: 't1', expanded, onToggle: () => undefined }))
+const items = (html: string) => (html.match(/<li /g) ?? []).length
+
+test('over 50 finishers: the first 50 show with a real "Show all N" button, and all show once expanded', () => {
+  const collapsed = renderMany(60, false)
+  assert.equal(items(collapsed), EVERY_TOWN_SHOWN)
+  assert.ok(collapsed.includes('P50<') && !collapsed.includes('P51<'))
+  assert.ok(collapsed.includes('<button type="button" class="every-town__button" aria-expanded="false">Show all 60</button>'))
+  const open = renderMany(60, true)
+  assert.equal(items(open), 60)
+  assert.ok(open.includes('aria-expanded="true">Show first 50</button>'))
+})
+
+test('50 or fewer finishers: all show and there is no button', () => {
+  for (const n of [1, 50]) {
+    const html = renderMany(n, false)
+    assert.equal(items(html), n)
+    assert.ok(!html.includes('<button'))
+  }
+  assert.equal(items(renderMany(51, false)), 50)
+})
+
+test('the block owns the open/closed state, wired to the list and the button', () => {
+  const src = readFileSync(new URL('./EveryTown.tsx', import.meta.url), 'utf8')
+  assert.ok(/useState\(false\)/.test(src) && /onToggle=\{\(\) => setExpanded/.test(src))
 })
