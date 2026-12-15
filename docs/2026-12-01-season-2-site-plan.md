@@ -88,10 +88,29 @@ Phase A ships as one deploy: the announcement links `/s1/records`, so the page m
 - [ ] Wipe. Confirm in the admin worlds panel that the new world is current, and link it to Season 2 in `aurora.seasons`.
 
 ### Phase D -- launch (December 19, noon Eastern)
-- [ ] Set `SEASON_COLLECTION_ID` to the Season 2 collection, then deploy.
+- [x] Set `SEASON_COLLECTION_ID` to the Season 2 collection, then deploy. Done early on the owner's ask, 2026-12-15: collection `3856796535` ("Dystopian Outcasts B42 Season 2", 95 items), source `f379cc9`, deploy `24c430f` (chunk `index-DHo851hm.js`), checked live.
 - [ ] Server welcome text: today it says "Season 0" while the site says "Season 1". Set Season 2's text through Overseer (`sb`), never by hand.
 - [ ] Live map: new map, new pictures. Rebuild the tile pyramid from the new map (the admin map-rebuild request exists, `request_map_rebuild`).
 - [ ] Check that "How this world plays" filled from the new server, that the records count from noon, and that `/metrics` shows Season 2.
+
+## 3a. State on 2026-12-15: the counting start is not safe yet
+
+Owner, 2026-12-15: "Season 2 starts Saturday. We need to ensure that our data collection begins then."
+
+What the live site and the server show today:
+- The home page reads "World 3 since Dec 15". Main was wiped and restarted, and the database switched by itself (the world was under 24 hours old, migration 032).
+- Admins have been on Main since (logins on December 8, 9 and 15). Decision D3, "nobody plays Season 2 before launch", no longer holds.
+- Every records and metrics function counts from the current world's start (`aurora.worlds.started_at`; `052_aurora_metrics.sql` lines 364 and 515). The pages hide Season 2 behind the launch clock until noon on the 19th, then show the current world.
+- So if nothing is done, Season 2's records and metrics open on Saturday already holding the play from December 15 to 19.
+
+What makes the count start on Saturday (one of these, at launch):
+1. **Main is wiped on Saturday before noon.** The exporter reports a new world id, the world is under 24 hours old, and the database switches by itself. Play between the wipe and noon still counts.
+2. **Main is not wiped again.** An admin presses **Start a new world** on the site's admin page (Worlds panel) at noon. The count starts at that moment, the old world stays as admin history, and it can be undone for 24 hours. The server's next report does not switch it back: its world id belongs to an ended world, which `register_world` leaves alone (rule 1 comes before the adopt rule). Characters made before noon keep their kills and hours in the save, so they should be deleted first or they bring those totals in.
+3. Not built: the fallback in section 2 (a `seasons` table with `opens_at`), which would start the count at noon by itself in both cases.
+
+After either step, check: the home page says "World 4 since Dec 19", `/records` shows every award "Up for grabs" until the first events, `/metrics` starts from zero.
+
+Season 1's final copy: `season-snapshot.ts --final` refuses once the server is on another world, and it is. An uncommitted `season-1.json` and `season-1-races.json` marked final (captured 2026-12-01 14:17 UTC, written 2026-12-04) sit in the working copy from another session; the live site still serves the 13:22 UTC copy and says "The final copy is taken when Season 1 closes".
 
 ## 4. Decisions for the owner
 
