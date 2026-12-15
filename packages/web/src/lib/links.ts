@@ -19,11 +19,10 @@ export const WORKSHOP_COLLECTION_URL = `https://steamcommunity.com/sharedfiles/f
 export const WORKSHOP_COLLECTION_STEAM_URL = 'steam://url/CommunityFilePage/' + WORKSHOP_COLLECTION_ID
 
 /**
- * The collection the home page's step 1 links. null shows "Coming soon" with no links
- * (owner, 2026-12-01: the Season 2 collection is not made yet). Put the new collection's
- * id here when it exists, and step 1 links it again.
+ * The collection the home page's step 1 links: Season 2's (owner, 2026-12-15). null shows
+ * "Coming soon" with no links, as it did from 2026-12-01 until the collection was made.
  */
-export const SEASON_COLLECTION_ID: string | null = null
+export const SEASON_COLLECTION_ID: string | null = '3856796535'
 
 /** The web and Steam-app addresses of a Workshop collection. */
 export function collectionLinks(id: string): { web: string; app: string } {

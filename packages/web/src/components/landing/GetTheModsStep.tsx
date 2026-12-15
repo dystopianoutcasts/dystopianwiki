@@ -6,9 +6,8 @@ import { isLaunched } from '../../lib/season';
 // installed; the app link opens the same page inside the Steam client, already
 // signed in, which the browser page is not. No hooks, so it renders in a test.
 //
-// Season 2 (owner, 2026-12-01): until its collection exists (SEASON_COLLECTION_ID is
-// null) the step says "Coming soon" and links nothing, and hides the item count, which
-// is still Season 1's.
+// Season 2: the step links its collection (SEASON_COLLECTION_ID, set 2026-12-15). While
+// that id is null the step says "Coming soon", links nothing and hides the item count.
 
 export function GetTheModsStep({
   workshop,

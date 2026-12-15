@@ -15,14 +15,14 @@ import { GetTheModsStep } from './GetTheModsStep'
 const WEB = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3812193886'
 const APP = 'steam://url/CommunityFilePage/3812193886'
 
-/** With a collection (the links), as once Season 2's collection id is set. */
+/** With a collection given by the caller. */
 function render(workshop: number | null): string {
   return staticMarkup(createElement(GetTheModsStep, { workshop, collectionId: '3812193886' }))
 }
 
-/** As shipped now: no collection yet. */
-function renderDefault(workshop: number | null): string {
-  return staticMarkup(createElement(GetTheModsStep, { workshop }))
+/** With no collection (id null): the "Coming soon" form. */
+function renderNoCollection(workshop: number | null): string {
+  return staticMarkup(createElement(GetTheModsStep, { workshop, collectionId: null }))
 }
 
 /** Every <a ...>text</a> in the markup, in order, as { attrs, text }. */
@@ -60,8 +60,18 @@ test('step 1: TBD is gone, Subscribe to all is said, the item count shows when k
   assert.ok(!render(null).includes('Workshop items)'))
 })
 
-test('step 1: with no Season 2 collection yet it says Coming soon, links no collection, hides the old count', () => {
-  const html = renderDefault(92)
+test('step 1: as shipped, it links the Season 2 collection (3856796535) on the web and in the Steam app', () => {
+  const html = staticMarkup(createElement(GetTheModsStep, { workshop: 96 }))
+  const [web, app] = links(html)
+  assert.ok(web.attrs.includes('href="https://steamcommunity.com/sharedfiles/filedetails/?id=3856796535"'), web.attrs)
+  assert.ok(app.attrs.includes('href="steam://url/CommunityFilePage/3856796535"'), app.attrs)
+  assert.ok(!html.includes('Coming soon'), html)
+  assert.match(html, /Subscribe to all/)
+  assert.match(html, /\(96 Workshop items\)/)
+})
+
+test('step 1: with no collection it says Coming soon, links no collection, hides the count', () => {
+  const html = renderNoCollection(92)
   assert.match(html, /Coming soon/)
   assert.ok(!html.includes('steamcommunity.com'), html)
   assert.ok(!html.includes('steam://'), html)
@@ -74,8 +84,8 @@ test('step 1: with no Season 2 collection yet it says Coming soon, links no coll
 })
 
 test('step 1: past the launch with still no collection, it no longer promises "before Season 2 opens"', () => {
-  const before = staticMarkup(createElement(GetTheModsStep, { workshop: null, launched: false }))
-  const after = staticMarkup(createElement(GetTheModsStep, { workshop: null, launched: true }))
+  const before = staticMarkup(createElement(GetTheModsStep, { workshop: null, collectionId: null, launched: false }))
+  const after = staticMarkup(createElement(GetTheModsStep, { workshop: null, collectionId: null, launched: true }))
   assert.match(before, /before\s+Season 2 opens/)
   assert.ok(!/before\s+Season 2 opens/.test(after), after)
   assert.match(after, /Our Discord has the link/)
