@@ -63,7 +63,10 @@ $head = (& git -C $RepoPath rev-parse HEAD).Trim()
 if ($head -ne $PinnedCommit) { Write-Warning "pzmap2dzi is at $head, not the pinned $PinnedCommit. Results may differ from T04." }
 
 $fwd = { param($p) [System.IO.Path]::GetFullPath($p).Replace([string][char]92, '/') }
-$modMapsConfDir = Join-Path $PSScriptRoot 'mod-maps'
+# The map list FILE, not the mod-maps folder: pzmap2dzi loads every file in a folder as
+# map entries, and server-towns.json (extract-objects' town labels) beside it is not one
+# (2026-12-18: unpack failed with "'str' object does not support item assignment").
+$modMapsConfDir = Join-Path $PSScriptRoot 'mod-maps\server-maps.txt'
 # YAML flow sequence, e.g. ['sd_cc'] or [] when no mod maps are rendered (falsy in the
 # Python reader, same as the key being absent - the vanilla-only path is unchanged).
 # @(...) forces array semantics even for a single -ModMaps value, where the pipeline

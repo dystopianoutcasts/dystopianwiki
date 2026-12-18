@@ -11,9 +11,37 @@
     {
       "map": "raccooncity",
       "name": "Raccoon City",
-      "x": 10112,
-      "y": 10240,
+      "x": 1664,
+      "y": 4096,
       "areaSquares": 786432
+    },
+    {
+      "map": "taylorsville",
+      "name": "Taylorsville",
+      "x": 9728,
+      "y": 6912,
+      "areaSquares": 1638400
+    },
+    {
+      "map": "st-john-s-dairy-farm",
+      "name": "St. John's Dairy Farm",
+      "x": 3968,
+      "y": 7424,
+      "areaSquares": 393216
+    },
+    {
+      "map": "dawntown",
+      "name": "Dawn Town",
+      "x": 3072,
+      "y": 8192,
+      "areaSquares": 262144
+    },
+    {
+      "map": "atlas-underground-complex",
+      "name": "Atlas Underground",
+      "x": 10240,
+      "y": 11904,
+      "areaSquares": 1310720
     },
     {
       "map": "constown-ky",

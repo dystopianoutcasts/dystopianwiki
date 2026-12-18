@@ -136,10 +136,15 @@ describe('T45: mod towns from the committed towns file', () => {
     expect(() => parseModTowns(JSON.stringify({ towns: [{ name: 'A', x: '1', y: 1, areaSquares: 1 }] }))).toThrow()
   })
 
-  it('the committed towns file parses and names six towns', () => {
+  // The file grows with every server map set (labels of maps no longer listed stay and are
+  // hidden by followMaps), so this checks its shape, not one map set's count.
+  it('the committed towns file parses, and every town names one map, each map once', () => {
     const file = fileURLToPath(new URL('./mod-maps/server-towns.json', import.meta.url))
     const towns = parseModTowns(readFileSync(file, 'utf8'))
-    expect(towns).toHaveLength(6)
+    expect(towns.length).toBeGreaterThan(0)
+    const maps = towns.map((t) => t.map)
+    for (const m of maps) expect(m).toMatch(/^[a-z0-9_-]+$/)
+    expect(new Set(maps).size).toBe(maps.length)
   })
 })
 

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildOverlay, checkOverlayGeometry, generateTilesJson, parseServerMapNames, rectsFromCells, type MapInfo } from './make-tiles-json'
+import { mapId } from './describe-mod-maps'
 
 // T45 Part PUBLISH: these tests build a small fixture render folder on disk (the shape
 // make-tiles-json.ts actually reads: layer0.dzi, map_info.json, sources.json, and
@@ -228,13 +229,13 @@ describe('T50: overlay mapName from server-maps.txt', () => {
     expect(parseServerMapNames(NAMES_TXT.replace(/\r\n/g, '\n'))).toEqual(names)
   })
 
-  it('the committed server-maps.txt names the six T45 maps by their folder names', () => {
+  // rebuild-map.ts rewrites server-maps.txt for every server map set, so this checks that
+  // each committed entry's id is its folder name's mapId, not one map set's names.
+  it('the committed server-maps.txt names each map by the folder name its id comes from', () => {
     const file = fileURLToPath(new URL('./mod-maps/server-maps.txt', import.meta.url))
     const names = parseServerMapNames(readFileSync(file, 'utf8'))
-    expect(names.get('raven-creek-b42')).toBe('Raven Creek B42')
-    expect(names.get('constown-ky')).toBe('Constown, KY')
-    expect(names.get('new-hartburg-ky')).toBe('New Hartburg, KY')
-    expect(names.size).toBe(6)
+    expect(names.size).toBeGreaterThan(0)
+    for (const [id, folder] of names) expect(mapId(folder)).toBe(id)
   })
 
   it('an overlay gets mapName when the names list has its id, and none otherwise (the app then matches by id)', () => {
