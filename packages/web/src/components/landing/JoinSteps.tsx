@@ -49,21 +49,27 @@ export function JoinSteps() {
             <span className="home-step__number" aria-hidden="true">3</span>
             <h3 className="home-step__title">Connect</h3>
             <p>Start Project Zomboid, choose Join, then add the server by its address.</p>
-            <p className="home-step__detail">
-              IP: <CopyField value={SERVER_IP} what="IP" />, port:{' '}
-              <CopyField value={String(SERVER_PORT)} what="port" />
-            </p>
             <p className="home-step__detail">Joining: {joiningText(summary)}</p>
+            <dl className="home-step__actions home-step__address">
+              <div>
+                <dt>IP</dt>
+                <dd><CopyField value={SERVER_IP} what="IP" /></dd>
+              </div>
+              <div>
+                <dt>Port</dt>
+                <dd><CopyField value={String(SERVER_PORT)} what="port" /></dd>
+              </div>
+            </dl>
           </li>
           <li className="home-step">
             <span className="home-step__number" aria-hidden="true">4</span>
             <h3 className="home-step__title">Say hi on Discord</h3>
             <p>Find people to survive with, ask questions, and hear about events first.</p>
-            <p className="home-step__detail">
-              <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+            <div className="home-step__actions">
+              <a className="home-step__button" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
                 Join our Discord
               </a>
-            </p>
+            </div>
           </li>
         </ol>
       </div>

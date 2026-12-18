@@ -206,8 +206,9 @@ test('every dark rule that writes on-accent text sets an accent fill under it', 
   // 19 since the 2026-11-12 brand rules: the SOTS, mascot and Buddy buttons (with their hovers) and the vote badge joined;
   // the runoff kicker left for the brand orange. 20 since the Report a problem dialog's Send button (.report-btn--primary);
   // 21 since its pinned bug icon (.report-open--float); 22 since the admin dashboard's open side tab (.admin__tab--current); 23 since the Outcast Metrics race Play button (.metrics-btn--primary);
-  // 24 since the /records page's current season link (.records-page__seasons [aria-current='page']).
-  assert.equal(users.length, 24, 'the 24 button, badge and label rules that use --color-on-accent')
+  // 24 since the /records page's current season link (.records-page__seasons [aria-current='page']);
+  // 26 since the Join steps' main action buttons and their hover (.home-step__button, 2026-12-18).
+  assert.equal(users.length, 26, 'the 26 button, badge and label rules that use --color-on-accent')
   for (const r of users) {
     const bg = r.decls.get('background-color') ?? r.decls.get('background') ?? ''
     assert.ok(ACCENT_FILLS.map(v).includes(bg), `${r.file} ${r.selector}: on-accent text on ${bg || 'no fill of its own'}`)

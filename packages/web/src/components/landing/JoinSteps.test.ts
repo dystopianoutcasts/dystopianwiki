@@ -117,12 +117,36 @@ test('step 2: Outcast Overclock, marked highly recommended (not required), links
   assert.equal(all[0].text, 'Get Outcast Overclock')
 })
 
-test('step 2: says what it does: Java, a faster start, game memory (RAM)', () => {
+test('step 2: says what it does in one short paragraph: Java, a faster start, game memory (RAM)', () => {
   const html = staticMarkup(createElement(GetOverclockStep, { LinkComponent: TestLink }))
   assert.match(html, /Java side of our mods/)
   assert.match(html, /faster start/)
-  assert.match(html, /Game memory \(RAM\)/)
-  assert.match(html, /3 GB/)
+  assert.match(html, /game\s+memory \(RAM\)/)
+  // Short like the other steps (owner, 2026-12-18): no bullet list, the longer answers are on /buddy.
+  assert.ok(!html.includes('<ul'), html)
+  assert.equal(html.match(/<p>/g)?.length, 2, html)
+})
+
+test('every step ends in a button-styled main action', () => {
+  const mods = staticMarkup(createElement(GetTheModsStep, { workshop: 96, collectionId: '3812193886' }))
+  const soon = renderNoCollection(null)
+  const overclock = staticMarkup(createElement(GetOverclockStep, { LinkComponent: TestLink }))
+  for (const html of [mods, soon]) {
+    assert.match(html, /<div class="home-step__actions"><a class="home-step__button"/, html)
+  }
+  // TestLink drops className, so step 2 is checked by source as well as by markup.
+  assert.match(overclock, /<div class="home-step__actions">/)
+  const src = readFileSync(new URL('./GetOverclockStep.tsx', import.meta.url), 'utf8')
+  assert.match(src, /to=\{OVERCLOCK_PATH\} className="home-step__button"/)
+  const join = readFileSync(new URL('./JoinSteps.tsx', import.meta.url), 'utf8')
+  assert.match(join, /className="home-step__button" href=\{DISCORD_URL\}/)
+})
+
+test('step 3: IP and port as a labeled list, no stray comma after the Copy button', () => {
+  const src = readFileSync(new URL('./JoinSteps.tsx', import.meta.url), 'utf8')
+  assert.match(src, /<dt>IP<\/dt>\s*<dd><CopyField value=\{SERVER_IP\} what="IP" \/><\/dd>/)
+  assert.match(src, /<dt>Port<\/dt>\s*<dd><CopyField value=\{String\(SERVER_PORT\)\} what="port" \/><\/dd>/)
+  assert.ok(!/<CopyField[^>]*\/>,/.test(src), 'a comma after a CopyField wraps onto its own line')
 })
 
 test('JoinSteps: four steps, in order: mods, Overclock, Connect, Discord', () => {

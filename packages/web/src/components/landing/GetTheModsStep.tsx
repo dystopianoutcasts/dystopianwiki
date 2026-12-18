@@ -32,11 +32,11 @@ export function GetTheModsStep({
             ? 'The Steam Workshop collection for Season 2 is not up here yet. Our Discord has the link.'
             : 'The Steam Workshop collection for Season 2 is not up yet. It goes up here, and on our Discord, before Season 2 opens.'}
         </p>
-        <p className="home-step__detail">
-          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+        <div className="home-step__actions">
+          <a className="home-step__button" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
             {launched ? 'Get the collection link on Discord' : 'Get told on Discord when it is up'}
           </a>
-        </p>
+        </div>
       </li>
     );
   }
@@ -47,18 +47,15 @@ export function GetTheModsStep({
       <span className="home-step__number" aria-hidden="true">1</span>
       <h3 className="home-step__title">Get the mods</h3>
       <p>
-        Subscribe to our Steam Workshop collection so the game downloads every mod the server runs
-        {workshop !== null ? ` (${workshop} Workshop items)` : ''}.
+        Open our Steam Workshop collection and press <strong>Subscribe to all</strong>. The game then downloads
+        every mod the server runs{workshop !== null ? ` (${workshop} Workshop items)` : ''}.
       </p>
-      <p className="home-step__detail home-step__links">
-        <a href={web} target="_blank" rel="noopener noreferrer">
+      <div className="home-step__actions">
+        <a className="home-step__button" href={web} target="_blank" rel="noopener noreferrer">
           Open the collection on Steam
         </a>
-        <a href={app}>Open in the Steam app (needs Steam on this PC)</a>
-      </p>
-      <p className="home-step__detail">
-        On the collection page, press <strong>Subscribe to all</strong>.
-      </p>
+        <a className="home-step__secondary" href={app}>Open in the Steam app (needs Steam on this PC)</a>
+      </div>
     </li>
   );
 }
