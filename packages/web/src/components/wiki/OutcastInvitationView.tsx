@@ -4,7 +4,7 @@ import { DISCORD_URL, JOIN_PATH } from '../../lib/links';
 // The Outcast invitation at the end of every article (KB05; STYLE.md section 5). The two
 // link lines are the owner's words (2026-10-04). All of the wording lives here, so it is
 // changed in one place; the links come from lib/links.ts, the same source the home page's
-// "Join in three steps" uses.
+// "Join in four steps" uses.
 //
 // This view imports neither the router nor a stylesheet, so node:test can render it: the
 // in-site link component is passed in (OutcastInvitation passes react-router's Link), and
@@ -19,7 +19,7 @@ export const INVITATION = {
   },
   play: {
     text: 'Zomboid with us!',
-    detail: 'Join our server in three steps',
+    detail: 'Join our server in four steps',
   },
 } as const;
 

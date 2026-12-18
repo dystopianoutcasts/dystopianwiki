@@ -2,9 +2,11 @@
  * OutcastBuddyPage (/buddy) - download and install Outcast Overclock, in Rax's own words.
  *
  * The one job here is "get Outcast Overclock working": subscribe on the Workshop, download the
- * installer, click Install. Both actions are labeled buttons at the top; the steps and the
- * answers to "what does it change", "how do I undo it" follow. The text matches the
- * Install Instructions file inside the Workshop item.
+ * installer, click Install. Joining the server requires it (owner, 2026-12-18; step 2 of "Join
+ * in four steps" links here). Both actions are labeled buttons at the top; what it does for the
+ * game (Java, a faster start, game memory), the steps, and the answers to "what does it change",
+ * "how do I undo it" follow. The install text matches the Install Instructions file inside the
+ * Workshop item.
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -44,7 +46,7 @@ export function OutcastBuddyPage() {
     <Layout>
       <SEOHead
         title="Outcast Overclock"
-        description="The helper that lets Project Zomboid load the Java parts of our mods: Outcast Viewpoint and the Outcast loading screen. Install it once with one click."
+        description="Required to join the Dystopian Outcasts server. Outcast Overclock lets Project Zomboid run the Java side of our mods, starts the game faster and sets its memory (RAM) for you. Install it once with one click."
       />
       <main className="buddy">
         <header className="buddy__header">
@@ -52,9 +54,14 @@ export function OutcastBuddyPage() {
           <h1 className="buddy__title">Outcast Overclock</h1>
           <p className="buddy__lead">
             Hi, and welcome! I'm Rax, and I'm really glad you're here. Outcast Overclock (formerly Outcast Checkpoint) is the small
-            helper that lets Project Zomboid load the Java parts of our mods, like the{' '}
-            <strong>Outcast Viewpoint</strong> first-person view and our loading screen. Setting it
-            up takes about a minute, and you only ever do it once.
+            helper that lets Project Zomboid run the Java side of our mods, like the{' '}
+            <strong>Outcast Viewpoint</strong> first-person view and our loading screen. It also starts
+            your game faster and sets how much memory (RAM) it can use. Setting it up takes about a
+            minute, and you only ever do it once.
+          </p>
+          <p className="buddy__required">
+            <strong>You need it to join our server.</strong> Subscribe to our Workshop collection first
+            (step 1 of <Link to={JOIN_PATH}>Join in four steps</Link>), then come back here.
           </p>
         </header>
 
@@ -128,6 +135,47 @@ export function OutcastBuddyPage() {
               </p>
             </div>
           </details>
+        </section>
+
+        <section className="buddy__section" aria-labelledby="buddy-does-title">
+          <h2 id="buddy-does-title">What it does for your game</h2>
+          <dl className="buddy__faq">
+            <dt>It runs Java, not just Lua</dt>
+            <dd>
+              Most Project Zomboid mods are written in Lua, and Lua can only use what the game chooses to
+              offer it. The game itself is written in Java. Outcast Overclock is the loader that lets our
+              mods add Java of their own, so they can fix and improve the game where Lua can't reach. That
+              is how <strong>Outcast Viewpoint</strong> gives you a first-person view, how our loading
+              screen works, and how <strong>Outcast Kernel</strong> fixes the game on your end. Our
+              county map is raised above the ground, and some of those fixes are for it: a new character
+              is held in place until the ground under them has loaded, and a car parked up high is held
+              until its floor exists, so neither drops through.
+            </dd>
+            <dt>Your game starts faster</dt>
+            <dd>
+              On every launch the game watches its mod folders for changes and searches every Workshop
+              folder you have. That helps mod makers, not players. Overclock skips the file watching,
+              keeps a list of where your mods are so the game doesn't search for them each time, and
+              reads ahead to get animations loaded sooner. You notice it most with a lot of Workshop mods
+              installed.
+            </dd>
+            <dt>You can see what it's loading</dt>
+            <dd>
+              Joining a modded server can take a while, and the game can look frozen while it works.
+              While the server's mods load, Overclock shows a <strong>Loading the server mods</strong>{' '}
+              view with what is loading and how long it has taken, so you know it's still going.
+            </dd>
+            <dt>Game memory (RAM), set for you</dt>
+            <dd>
+              Project Zomboid lets itself use 3 GB of memory unless it's told otherwise. With a big modded
+              server that can be too little, and the game stutters or runs out. The installer shows how
+              much memory your PC has and how much the game is set to use, and lets you pick a new amount.
+              It only offers sizes your PC can safely spare (4 to 16 GB, never more than half of your PC's
+              memory) and marks the one we recommend, usually 8 GB. Happy with your current setting? Leave
+              it on "Keep current". Your other Steam launch options are never touched, and Uninstall puts
+              the memory setting back the way it was.
+            </dd>
+          </dl>
         </section>
 
         <section className="buddy__section" aria-labelledby="buddy-install-title">
@@ -221,7 +269,7 @@ export function OutcastBuddyPage() {
             )}
             <li>
               <strong>Start Project Zomboid and join the server</strong> at{' '}
-              <code>{SERVER_ADDRESS}</code>. New here? <Link to={JOIN_PATH}>Join in three steps</Link>.
+              <code>{SERVER_ADDRESS}</code>. New here? <Link to={JOIN_PATH}>Join in four steps</Link>.
               Enjoy!
             </li>
           </ol>
@@ -259,13 +307,6 @@ export function OutcastBuddyPage() {
         <section className="buddy__section" aria-labelledby="buddy-faq-title">
           <h2 id="buddy-faq-title">Good to know</h2>
           <dl className="buddy__faq">
-            <dt>Game memory (RAM)</dt>
-            <dd>
-              The installer also shows how much memory your PC has and how much the game is set to
-              use. If you like, pick a new amount: it only offers sizes that are safe for your PC, and
-              it marks the one we recommend. If you're happy with your current setting, leave it on
-              "Keep current". Your other Steam launch options are never touched.
-            </dd>
             <dt>Game stopped starting after an earlier installer?</dt>
             <dd>
               The first installer ({BROKEN_INSTALLER_VERSION}) could stop the game from starting if you already had

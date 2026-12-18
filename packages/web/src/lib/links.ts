@@ -35,6 +35,9 @@ export function collectionLinks(id: string): { web: string; app: string } {
 /** The community Discord invite: the one link every "Join our Discord" on the site uses. */
 export const DISCORD_URL = 'https://discord.gg/KgNBWyfcvZ'
 
-/** The home page's "Join in three steps" section, linkable from anywhere (KB05). */
+/** The Outcast Overclock page: the installer, required to join (owner, 2026-12-18). App routes it. */
+export const OVERCLOCK_PATH = '/buddy'
+
+/** The home page's "Join in four steps" section, linkable from anywhere (KB05). */
 export const JOIN_SECTION_ID = 'join'
 export const JOIN_PATH = `/#${JOIN_SECTION_ID}`

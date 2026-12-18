@@ -1,5 +1,6 @@
 /**
- * Tests for "Join in three steps", step 1 (T61): the Workshop collection links.
+ * Tests for "Join in four steps": step 1 (T61), the Workshop collection links, and step 2, Outcast
+ * Overclock (owner, 2026-12-18: joining requires it).
  *
  * Renders GetTheModsStep (the step JoinSteps uses) to markup with ./staticMarkup; JoinSteps itself
  * needs the Supabase client, so the test also checks by source that it renders this step.
@@ -11,6 +12,7 @@ import { test } from 'node:test'
 import { createElement } from 'react'
 import { staticMarkup } from './staticMarkup'
 import { GetTheModsStep } from './GetTheModsStep'
+import { GetOverclockStep, type StepLinkProps } from './GetOverclockStep'
 
 const WEB = 'https://steamcommunity.com/sharedfiles/filedetails/?id=3812193886'
 const APP = 'steam://url/CommunityFilePage/3812193886'
@@ -95,4 +97,41 @@ test('JoinSteps renders GetTheModsStep as step 1 and no longer reads TBD', () =>
   const src = readFileSync(new URL('./JoinSteps.tsx', import.meta.url), 'utf8')
   assert.match(src, /<GetTheModsStep workshop=\{workshop\} \/>/)
   assert.ok(!/\bTBD\b/.test(src.replace(/^\/\/.*$/gm, '')))
+})
+
+/** Stands in for react-router's Link: an <a> to the same path. */
+function TestLink({ to, children }: StepLinkProps) {
+  return createElement('a', { href: to }, children)
+}
+
+test('step 2: Outcast Overclock, marked required, links the /buddy page by name', () => {
+  const html = staticMarkup(createElement(GetOverclockStep, { LinkComponent: TestLink }))
+  assert.match(html, /<span class="home-step__number" aria-hidden="true">2<\/span>/)
+  assert.match(html, /Get Outcast Overclock<\/h3>/)
+  assert.match(html, /Required to join/)
+  const all = links(html)
+  assert.equal(all.length, 1)
+  assert.equal(all[0].attrs, 'href="/buddy"')
+  assert.equal(all[0].text, 'Get Outcast Overclock')
+})
+
+test('step 2: says what it does: Java, a faster start, game memory (RAM)', () => {
+  const html = staticMarkup(createElement(GetOverclockStep, { LinkComponent: TestLink }))
+  assert.match(html, /Java side of our mods/)
+  assert.match(html, /faster start/)
+  assert.match(html, /Game memory \(RAM\)/)
+  assert.match(html, /3 GB/)
+})
+
+test('JoinSteps: four steps, in order: mods, Overclock, Connect, Discord', () => {
+  const src = readFileSync(new URL('./JoinSteps.tsx', import.meta.url), 'utf8')
+  assert.match(src, /Join in four steps/)
+  assert.ok(!/Join in three steps/.test(src))
+  const order = ['<GetTheModsStep', '<GetOverclockStep LinkComponent={StepLink} />', '>Connect<', '>Say hi on Discord<'].map(
+    (m) => src.indexOf(m),
+  )
+  assert.ok(order.every((i) => i >= 0), String(order))
+  assert.deepEqual([...order].sort((a, b) => a - b), order)
+  assert.match(src, /aria-hidden="true">3<\/span>\s*<h3 className="home-step__title">Connect/)
+  assert.match(src, /aria-hidden="true">4<\/span>\s*<h3 className="home-step__title">Say hi on Discord/)
 })

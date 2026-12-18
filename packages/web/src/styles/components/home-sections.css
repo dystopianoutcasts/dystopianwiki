@@ -320,7 +320,7 @@
   .home-section--join { --fade-extra: 13.5rem; }
 }
 
-/* A section other pages link to by its id (Join in three steps is /#join, KB05): the
+/* A section other pages link to by its id (Join in four steps is /#join, KB05): the
    sticky header must not cover its top when the page scrolls to it. */
 .home-section--anchor {
   scroll-margin-top: var(--header-height);
@@ -664,6 +664,16 @@
 
 .home-step__detail {
   font-size: var(--font-size-sm);
+}
+
+/* What Outcast Overclock does, in step 2: a short bulleted list. */
+.home-step__list {
+  margin: 0 0 var(--spacing-3);
+  padding-left: var(--spacing-5);
+}
+
+.home-step__list li {
+  margin-bottom: var(--spacing-1);
 }
 
 /* The two collection links (T61): each a 24px-tall target (WCAG 2.5.8), on its

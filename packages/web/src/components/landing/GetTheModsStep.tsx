@@ -1,7 +1,7 @@
 import { collectionLinks, DISCORD_URL, SEASON_COLLECTION_ID } from '../../lib/links';
 import { isLaunched } from '../../lib/season';
 
-// Step 1 of "Join in three steps": the Workshop collection (owner, 2026-10-03). The
+// Step 1 of "Join in four steps": the Workshop collection (owner, 2026-10-03). The
 // web page is the primary link, since a steam:// link does nothing without Steam
 // installed; the app link opens the same page inside the Steam client, already
 // signed in, which the browser page is not. No hooks, so it renders in a test.
