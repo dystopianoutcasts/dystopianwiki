@@ -9,8 +9,8 @@ import { GetOverclockStep, type StepLinkProps } from './GetOverclockStep';
 import { SquadronPatch } from './BooneDetails';
 
 // "Join in four steps". Step 1 links the Workshop collection (owner, 2026-10-03;
-// GetTheModsStep, ids in lib/links.ts). Step 2 is Outcast Overclock, required to join
-// (owner, 2026-12-18; GetOverclockStep, which links /buddy). The address is the owner's (lib/links.ts); the
+// GetTheModsStep, ids in lib/links.ts). Step 2 is Outcast Overclock, highly recommended
+// but not required to join (owner, 2026-12-18; GetOverclockStep, which links /buddy). The address is the owner's (lib/links.ts); the
 // mod count and the joining rules come from the server's own settings (027).
 // The section is linkable as /#join (KB05): App's ScrollToHash scrolls to it after the
 // page renders and moves focus to the heading, which is why the heading takes tabIndex -1.

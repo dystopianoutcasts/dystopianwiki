@@ -2,7 +2,8 @@ import type { ComponentType, ReactNode } from 'react';
 import { OVERCLOCK_PATH } from '../../lib/links';
 
 // Step 2 of "Join in four steps" (owner, 2026-12-18): after subscribing to the collection,
-// get Outcast Overclock. Joining requires it. The step says why in a few lines (the Java side
+// get Outcast Overclock. Highly recommended, not required to join (owner, 2026-12-18, correcting
+// the same day's "required"). The step says why in a few lines (the Java side
 // of our mods, a faster start, game memory) and sends the player to /buddy, which has the
 // installer, the steps for each system and the longer answers.
 //
@@ -21,11 +22,11 @@ export function GetOverclockStep({ LinkComponent }: { LinkComponent: ComponentTy
       <span className="home-step__number" aria-hidden="true">2</span>
       <h3 className="home-step__title">Get Outcast Overclock</h3>
       <p>
-        <span className="home-step__badge">Required to join</span>
+        <span className="home-step__badge">Highly recommended</span>
       </p>
       <p>
-        Once you're subscribed to the collection, install Outcast Overclock. It takes about a minute, you
-        do it once, and it makes your game better:
+        Once you're subscribed to the collection, install Outcast Overclock. You can join without it, but we
+        highly recommend it. It takes about a minute, you do it once, and it makes your game better:
       </p>
       <ul className="home-step__list">
         <li>

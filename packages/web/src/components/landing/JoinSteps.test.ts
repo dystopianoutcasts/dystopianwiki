@@ -1,6 +1,6 @@
 /**
  * Tests for "Join in four steps": step 1 (T61), the Workshop collection links, and step 2, Outcast
- * Overclock (owner, 2026-12-18: joining requires it).
+ * Overclock (owner, 2026-12-18: highly recommended, not required to join).
  *
  * Renders GetTheModsStep (the step JoinSteps uses) to markup with ./staticMarkup; JoinSteps itself
  * needs the Supabase client, so the test also checks by source that it renders this step.
@@ -104,11 +104,13 @@ function TestLink({ to, children }: StepLinkProps) {
   return createElement('a', { href: to }, children)
 }
 
-test('step 2: Outcast Overclock, marked required, links the /buddy page by name', () => {
+test('step 2: Outcast Overclock, marked highly recommended (not required), links the /buddy page by name', () => {
   const html = staticMarkup(createElement(GetOverclockStep, { LinkComponent: TestLink }))
   assert.match(html, /<span class="home-step__number" aria-hidden="true">2<\/span>/)
   assert.match(html, /Get Outcast Overclock<\/h3>/)
-  assert.match(html, /Required to join/)
+  assert.match(html, /Highly recommended/)
+  assert.match(html, /You can join without it/)
+  assert.doesNotMatch(html, /[Rr]equired/)
   const all = links(html)
   assert.equal(all.length, 1)
   assert.equal(all[0].attrs, 'href="/buddy"')

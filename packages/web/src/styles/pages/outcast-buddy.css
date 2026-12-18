@@ -323,7 +323,7 @@
 
 /* "New for Mac / Linux" note above the install steps. */
 /* "You need it to join" under the lead (owner, 2026-12-18): the same accent bar as a note. */
-.buddy .buddy__required {
+.buddy .buddy__recommended {
   margin: var(--spacing-4) 0 0;
   padding: var(--spacing-3) var(--spacing-4);
   border-left: 4px solid var(--color-accent-400);

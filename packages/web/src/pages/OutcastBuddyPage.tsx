@@ -2,8 +2,8 @@
  * OutcastBuddyPage (/buddy) - download and install Outcast Overclock, in Rax's own words.
  *
  * The one job here is "get Outcast Overclock working": subscribe on the Workshop, download the
- * installer, click Install. Joining the server requires it (owner, 2026-12-18; step 2 of "Join
- * in four steps" links here). Both actions are labeled buttons at the top; what it does for the
+ * installer, click Install. It is highly recommended, not required to join the server (owner, 2026-12-18; step
+ * 2 of "Join in four steps" links here). Both actions are labeled buttons at the top; what it does for the
  * game (Java, a faster start, game memory), the steps, and the answers to "what does it change",
  * "how do I undo it" follow. The install text matches the Install Instructions file inside the
  * Workshop item.
@@ -46,7 +46,7 @@ export function OutcastBuddyPage() {
     <Layout>
       <SEOHead
         title="Outcast Overclock"
-        description="Required to join the Dystopian Outcasts server. Outcast Overclock lets Project Zomboid run the Java side of our mods, starts the game faster and sets its memory (RAM) for you. Install it once with one click."
+        description="Highly recommended for the Dystopian Outcasts server. Outcast Overclock lets Project Zomboid run the Java side of our mods, starts the game faster and sets its memory (RAM) for you. Install it once with one click."
       />
       <main className="buddy">
         <header className="buddy__header">
@@ -59,8 +59,9 @@ export function OutcastBuddyPage() {
             your game faster and sets how much memory (RAM) it can use. Setting it up takes about a
             minute, and you only ever do it once.
           </p>
-          <p className="buddy__required">
-            <strong>You need it to join our server.</strong> Subscribe to our Workshop collection first
+          <p className="buddy__recommended">
+            <strong>Highly recommended for our server.</strong> You can join without it, but the Java
+            side of our mods only runs with it. Subscribe to our Workshop collection first
             (step 1 of <Link to={JOIN_PATH}>Join in four steps</Link>), then come back here.
           </p>
         </header>
