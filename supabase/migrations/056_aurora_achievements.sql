@@ -22,7 +22,9 @@
 --                         (service_role). Inserts the unlocks, upserts the catalog, returns
 --                         {unlocks_sent, unlocks_new, catalog_sent}. A row whose type is not one of
 --                         the four, whose names are blank or too long, or whose time is not an ISO
---                         time is skipped, never an error. A time in the future is clamped to now.
+--                         time (aurora.safe_ts reads a bad time as NULL, never an error), or whose world is not one of
+--                         the server's recorded worlds (aurora.worlds) is skipped, never an error. A time in
+--                         the future is clamped to now.
 --   aurora.achievement_label(p_id, p_name)  the name shown for an award: the catalog name, else a
 --                         readable fallback from the id ("combat_kills_1" -> "Combat Kills 1",
 --                         tier "combat:2" -> "Combat Tier 2"). Internal.
@@ -49,10 +51,18 @@
 -- level, no time other than when the award was earned. The tables themselves have no client grant;
 -- the public reads only the two functions below, which return counts and that list.
 --
--- ORDER: after 055 (aurora.ledger_floor). The site and the ingest work before this is applied: the
+-- ORDER: after 055 (aurora.ledger_floor); this file refuses to install without it (check below). The site and the ingest work before this is applied: the
 -- ingest treats the function as optional (a missing function is skipped, the cursor advances), and
 -- the site shows no achievement section and "TBD" counters while the functions are missing.
 -- Safe to run twice. Run it as postgres (the SQL editor).
+
+-- 0. PREREQUISITE: 055's floor function. Without it the reads fail at call time (42883).
+DO $$
+BEGIN
+  IF to_regprocedure('aurora.ledger_floor(text)') IS NULL THEN
+    RAISE EXCEPTION 'Run 055_aurora_ledger_records.sql first (aurora.ledger_floor is missing)';
+  END IF;
+END $$;
 
 -- ============================================================================
 -- 1. TABLES
@@ -105,6 +115,29 @@ COMMENT ON TABLE aurora.achievement_catalog IS
 -- world_id wins; else p_world; else the server's current world; else the row is skipped.
 -- p_catalog: [{award_id, name?, tree?, branch?, rank?, kind?}].
 
+-- A time from JSON: the value, or NULL when it is not a valid ISO time (never raises).
+CREATE OR REPLACE FUNCTION aurora.safe_ts(p_text TEXT)
+RETURNS TIMESTAMPTZ
+LANGUAGE plpgsql
+STABLE
+SET search_path = ''
+AS $f$
+BEGIN
+  IF p_text IS NULL OR p_text !~ '^\d{4}-\d{2}-\d{2}T' THEN
+    RETURN NULL;
+  END IF;
+  RETURN p_text::timestamptz;
+EXCEPTION WHEN OTHERS THEN
+  RETURN NULL;
+END;
+$f$;
+
+REVOKE ALL ON FUNCTION aurora.safe_ts(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION aurora.safe_ts(TEXT) TO service_role;
+
+COMMENT ON FUNCTION aurora.safe_ts(TEXT) IS
+  'Internal (056): p_text as a timestamptz, or NULL when it is not a valid ISO time. Never raises.';
+
 CREATE OR REPLACE FUNCTION aurora.record_achievements(
   p_server  TEXT,
   p_world   TEXT,
@@ -136,12 +169,12 @@ BEGIN
                btrim(e.value ->> 'username') AS username,
                btrim(e.value ->> 'award_id') AS award_id,
                e.value ->> 'award_type' AS award_type,
-               CASE WHEN (e.value ->> 'unlocked_at') ~ '^\d{4}-\d{2}-\d{2}T'
-                    THEN (e.value ->> 'unlocked_at')::timestamptz END AS unlocked_at
+               aurora.safe_ts(e.value ->> 'unlocked_at') AS unlocked_at
           FROM jsonb_array_elements(p_unlocks) e
          WHERE jsonb_typeof(e.value) = 'object'
       ) src
      WHERE src.world_id IS NOT NULL
+       AND EXISTS (SELECT 1 FROM aurora.worlds w WHERE w.server_id = p_server AND w.world_id = src.world_id)
        AND length(src.username) BETWEEN 1 AND 100
        AND length(src.award_id) BETWEEN 1 AND 200
        AND src.award_type IN ('rung', 'tier', 'step', 'guide')
@@ -152,11 +185,17 @@ BEGIN
 
   IF p_catalog IS NOT NULL AND jsonb_typeof(p_catalog) = 'array' THEN
     v_cat := jsonb_array_length(p_catalog);
-    -- DISTINCT ON: one row per id in the statement (a repeated id keeps the last), so the upsert
-    -- never touches a key twice. A missing value never erases a stored one.
+    -- One row per id in the statement (GROUP BY), so the upsert never touches a key twice. Each
+    -- column takes the LAST non-null value among the id's rows, so a later row with no name never
+    -- hides an earlier row's name; and a missing value never erases a stored one.
     INSERT INTO aurora.achievement_catalog (server_id, award_id, name, tree, branch, rank, kind, updated_at)
-    SELECT DISTINCT ON (c.award_id)
-           p_server, c.award_id, c.name, c.tree, c.branch, c.rank, c.kind, now()
+    SELECT p_server, c.award_id,
+           (array_agg(c.name ORDER BY c.ord DESC) FILTER (WHERE c.name IS NOT NULL))[1],
+           (array_agg(c.tree ORDER BY c.ord DESC) FILTER (WHERE c.tree IS NOT NULL))[1],
+           (array_agg(c.branch ORDER BY c.ord DESC) FILTER (WHERE c.branch IS NOT NULL))[1],
+           (array_agg(c.rank ORDER BY c.ord DESC) FILTER (WHERE c.rank IS NOT NULL))[1],
+           (array_agg(c.kind ORDER BY c.ord DESC) FILTER (WHERE c.kind IS NOT NULL))[1],
+           now()
       FROM (
         SELECT btrim(e.value ->> 'award_id') AS award_id,
                NULLIF(left(btrim(e.value ->> 'name'), 200), '') AS name,
@@ -169,7 +208,7 @@ BEGIN
          WHERE jsonb_typeof(e.value) = 'object'
       ) c
      WHERE length(c.award_id) BETWEEN 1 AND 200
-     ORDER BY c.award_id, c.ord DESC
+     GROUP BY c.award_id
     ON CONFLICT (server_id, award_id) DO UPDATE
       SET name       = COALESCE(EXCLUDED.name, aurora.achievement_catalog.name),
           tree       = COALESCE(EXCLUDED.tree, aurora.achievement_catalog.tree),
@@ -196,7 +235,7 @@ COMMENT ON FUNCTION aurora.record_achievements(TEXT, TEXT, JSONB, JSONB) IS
 CREATE OR REPLACE FUNCTION aurora.achievement_label(p_id TEXT, p_name TEXT)
 RETURNS TEXT
 LANGUAGE sql
-IMMUTABLE
+STABLE
 SET search_path = ''
 AS $$
   SELECT COALESCE(

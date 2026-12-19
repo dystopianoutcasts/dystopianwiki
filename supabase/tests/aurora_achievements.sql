@@ -65,10 +65,13 @@ BEGIN
     jsonb_build_object('username', '  ', 'award_id', 'a', 'award_type', 'rung', 'unlocked_at', t0),
     jsonb_build_object('username', 'x2', 'award_id', 'a', 'award_type', 'rung'),
     jsonb_build_object('username', 'x3', 'award_id', 'a', 'award_type', 'rung', 'unlocked_at', 'yesterday'),
+    jsonb_build_object('username', 'x4', 'award_id', 'a', 'award_type', 'rung', 'unlocked_at', '2026-13-45T99'),
+    -- a world this server never recorded: no ghost rows
+    jsonb_build_object('world_id', 'nope', 'username', 'x5', 'award_id', 'a', 'award_type', 'rung', 'unlocked_at', t0),
     to_jsonb('text'::text)
   ), '[]'::jsonb);
-  IF (r ->> 'unlocks_sent')::int <> 11 OR (r ->> 'unlocks_new')::int <> 6 THEN
-    RAISE EXCEPTION 'FAIL: 11 sent, 6 new expected (5 w2 + 1 w1): %', r;
+  IF (r ->> 'unlocks_sent')::int <> 13 OR (r ->> 'unlocks_new')::int <> 6 THEN
+    RAISE EXCEPTION 'FAIL: 13 sent, 6 new expected (5 w2 + 1 w1): %', r;
   END IF;
 
   -- A replay of the same lines inserts nothing.
@@ -102,6 +105,12 @@ BEGIN
   ), '[]'::jsonb);
   IF (r ->> 'unlocks_new')::int <> 0 THEN RAISE EXCEPTION 'FAIL: a row with no world was stored: %', r; END IF;
 
+  IF EXISTS (SELECT 1 FROM aurora.achievement_unlocks WHERE username IN ('x4', 'x5')) THEN
+    RAISE EXCEPTION 'FAIL: a bad time or an unknown world stored a row';
+  END IF;
+  IF aurora.safe_ts('2026-13-45T99') IS NOT NULL OR aurora.safe_ts('2026-12-19T10:00:00Z') IS NULL THEN
+    RAISE EXCEPTION 'FAIL: safe_ts';
+  END IF;
   RAISE NOTICE 'PASS record_achievements: new rows stored, a replay inserts nothing, bad rows skipped, the current world is the default';
 END $$;
 
@@ -113,11 +122,12 @@ BEGIN
     jsonb_build_object('award_id', 'combat_kills_1', 'name', 'First Blood', 'tree', 'combat', 'branch', 'kills', 'rank', 1, 'kind', 'rung'),
     jsonb_build_object('award_id', 'combat:2', 'tree', 'combat', 'rank', 2, 'kind', 'tier'),
     jsonb_build_object('award_id', 'dup', 'name', 'Old', 'rank', 9),
-    jsonb_build_object('award_id', 'dup', 'name', 'Newer')
+    jsonb_build_object('award_id', 'dup', 'name', 'Newer'),
+    jsonb_build_object('award_id', 'dup', 'tree', 'late')
   ));
-  IF (r ->> 'catalog_sent')::int <> 4 THEN RAISE EXCEPTION 'FAIL: catalog_sent %', r; END IF;
-  IF (SELECT name FROM aurora.achievement_catalog WHERE server_id = 'ach-s' AND award_id = 'dup') <> 'Newer' THEN
-    RAISE EXCEPTION 'FAIL: a repeated id must keep the last row';
+  IF (r ->> 'catalog_sent')::int <> 5 THEN RAISE EXCEPTION 'FAIL: catalog_sent %', r; END IF;
+  IF (SELECT name FROM aurora.achievement_catalog WHERE server_id = 'ach-s' AND award_id = 'dup') <> 'Newer' OR (SELECT tree FROM aurora.achievement_catalog WHERE server_id = 'ach-s' AND award_id = 'dup') <> 'late' THEN
+    RAISE EXCEPTION 'FAIL: a repeated id takes the last non-null value of each column (a later row with no name must not hide a name)';
   END IF;
   IF (SELECT rank FROM aurora.achievement_catalog WHERE server_id = 'ach-s' AND award_id = 'dup') IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL: a rank outside 1-4 must read NULL';
