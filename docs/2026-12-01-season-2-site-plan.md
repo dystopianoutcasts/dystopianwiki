@@ -120,7 +120,7 @@ wounds that began after spawn; towns visited is a list players join, not an awar
 
 Built and live on the site (source `145f649`, `116049e`, `8c59ae3`, `b31fa58`; deploy `f344a9c`, chunk `index-BQwTmJ5X.js`):
 - Six cards: Most distance driven, fish caught, animals hunted, foraging finds, time played, injuries healed.
-- "Visited every town": the 13 towns of the Ledger's `LG_Towns.lua`, earliest finisher first.
+- "Visited every town": the 13 towns of the Ledger's `LG_Towns.lua`, earliest finisher first. **2026-12-19: 23 towns** for the Season 2 world (OutcastLedger 0.4.02 `T.NAMED`: the 13 moved +19,200, plus Taylorsville, Haven Fall, Dawn Town, Raccoon City and Prince Edward Island's Charlottetown, Summerside, Kensington, Alberton, Montague, Souris); owner runs migration 057 after 055, then redeploy `aurora-ingest` (its LEDGER_TOWNS grew).
 - Before launch every card reads "Up for grabs". After launch they read "No one yet" until the steps below are done.
 
 Still to switch on, in order:

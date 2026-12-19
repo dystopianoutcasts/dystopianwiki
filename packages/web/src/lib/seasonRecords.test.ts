@@ -253,12 +253,13 @@ test('formatMiles and formatPlayTime', () => {
   assert.equal(formatPlayTime(453_900), '126 h 5 min')
 })
 
-test('the town list is one constant of 13 and matches the mod file, the SQL and the ingest', () => {
-  assert.equal(SEASON_TOWNS.length, 13)
+test('the town list is one constant of 23 (Season 2) and matches the SQL and the ingest', () => {
+  assert.equal(SEASON_TOWNS.length, 23)
+  assert.equal(new Set(SEASON_TOWNS).size, SEASON_TOWNS.length, 'no name twice')
   assert.ok(!SEASON_TOWNS.includes('The wilds'))
-  const sql = readFileSync(new URL('../../../../supabase/migrations/055_aurora_ledger_records.sql', import.meta.url), 'utf8')
+  const sql = readFileSync(new URL('../../../../supabase/migrations/057_aurora_ledger_towns_season2.sql', import.meta.url), 'utf8')
   const fn = /FUNCTION aurora\.ledger_towns\(\)[\s\S]*?ARRAY\[([\s\S]*?)\]/.exec(sql)
-  assert.ok(fn, 'ledger_towns in 055')
+  assert.ok(fn, 'ledger_towns in 057')
   const inSql = [...fn[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
   assert.deepEqual(inSql, [...SEASON_TOWNS])
   const ingest = readFileSync(new URL('../../../shared/aurora/ledger.ts', import.meta.url), 'utf8')

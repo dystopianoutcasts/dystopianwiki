@@ -34,13 +34,16 @@ export const LEDGER_FILE_SUFFIX = '_OutcastLedger.txt';
 export const SEASON_2_LAUNCH_MS = Date.parse('2026-12-19T17:00:00Z');
 
 /**
- * The named towns, in the order of the mod's LG_Towns.lua: TOWNS (8 towns), then SPAWN_TOWNS
- * (5 spawn towns). "The wilds" and the region "south of Echo Creek" are not towns.
- * Keep in step with aurora.ledger_towns() in migration 055 and LEDGER_TOWNS in the web app.
+ * The named towns of the Season 2 world, in the order of the mod's LG_Towns.lua (T.NAMED,
+ * OutcastLedger 0.4.02): TOWNS (8 Kentucky towns), SPAWN_TOWNS (5), then MAP_TOWNS (the added maps'
+ * 4 towns and Prince Edward Island's 6). "The wilds" and the region "south of Echo Creek" are not
+ * towns. Keep in step with aurora.ledger_towns() (migration 057) and SEASON_TOWNS in the web app.
  */
 export const LEDGER_TOWNS: readonly string[] = [
   'Louisville', 'Muldraugh', 'March Ridge', 'Riverside', 'West Point', 'Jefferson', 'Rosewood', 'Valley Station',
   'Echo Creek', 'Irvington', 'Brandenburg', 'Ekron', 'Fallas Lake',
+  'Taylorsville', 'Haven Fall', 'Dawn Town', 'Raccoon City',
+  'Charlottetown', 'Summerside', 'Kensington', 'Alberton', 'Montague', 'Souris',
 ];
 
 /** One kept `sum` line. Every counter is a whole number >= 0. */

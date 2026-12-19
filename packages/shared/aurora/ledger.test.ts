@@ -95,8 +95,8 @@ Deno.test('hostile counters are zero: negative, huge, text, NaN-ish', () => {
   if ('sum' in r) assertEquals([r.sum.driveM, r.sum.fish, r.sum.hunted, r.sum.forage, r.sum.healed], [0, 0, 0, 2, 2]);
 });
 
-Deno.test('the town list is the 13 named towns, not the wilds or the region', () => {
-  assertEquals(LEDGER_TOWNS.length, 13);
+Deno.test('the town list is the 23 named Season 2 towns, not the wilds or the region', () => {
+  assertEquals(LEDGER_TOWNS.length, 23);
   assert(!LEDGER_TOWNS.includes('The wilds'), 'wilds');
   assert(!LEDGER_TOWNS.includes('south of Echo Creek'), 'region');
 });

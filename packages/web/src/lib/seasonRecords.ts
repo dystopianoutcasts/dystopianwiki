@@ -21,14 +21,17 @@ export const SEASON_RETRY_MS = 5 * 60_000
 export const NO_ONE = 'No one yet'
 
 /**
- * The named towns of "Visited every town": the 8 towns and 5 spawn towns of the server mod
- * OutcastLedger's LG_Towns.lua (TOWNS, then SPAWN_TOWNS). "The wilds" and the region "south of
- * Echo Creek" are not towns. Keep in step with aurora.ledger_towns() (migration 055) and
+ * The named towns of "Visited every town" for the Season 2 world: the server mod OutcastLedger's
+ * LG_Towns.lua T.NAMED (0.4.02), in order: 13 Kentucky towns, the added maps' Taylorsville, Haven
+ * Fall, Dawn Town and Raccoon City, and Prince Edward Island's 6 towns. "The wilds" and the region
+ * "south of Echo Creek" are not towns. Keep in step with aurora.ledger_towns() (migration 057) and
  * LEDGER_TOWNS in packages/shared/aurora/ledger.ts; seasonRecords.test.ts checks all three.
  */
 export const SEASON_TOWNS: readonly string[] = [
   'Louisville', 'Muldraugh', 'March Ridge', 'Riverside', 'West Point', 'Jefferson', 'Rosewood', 'Valley Station',
   'Echo Creek', 'Irvington', 'Brandenburg', 'Ekron', 'Fallas Lake',
+  'Taylorsville', 'Haven Fall', 'Dawn Town', 'Raccoon City',
+  'Charlottetown', 'Summerside', 'Kensington', 'Alberton', 'Montague', 'Souris',
 ]
 
 export interface FirstEvent {

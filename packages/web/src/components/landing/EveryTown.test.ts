@@ -15,7 +15,7 @@ const render = (data: Parameters<typeof EveryTownList>[0]['data']) =>
   staticMarkup(createElement(EveryTownList, { data, titleId: 't1' }))
 
 test('no data, or no finisher: the title, the one-sentence rule and a plain "no one yet" line', () => {
-  for (const data of [null, parseSeasonRecords({ every_town: { towns: 13, finishers: [] } })?.everyTown ?? null]) {
+  for (const data of [null, parseSeasonRecords({ every_town: { towns: SEASON_TOWNS.length, finishers: [] } })?.everyTown ?? null]) {
     const html = render(data)
     assert.ok(html.includes(EVERY_TOWN_TITLE))
     assert.ok(html.includes(EVERY_TOWN_EMPTY))
@@ -26,16 +26,16 @@ test('no data, or no finisher: the title, the one-sentence rule and a plain "no 
 })
 
 test('the lead says what the list is and how to join, and names every town', () => {
-  const lead = everyTownLead(13)
+  const lead = everyTownLead(SEASON_TOWNS.length)
   assert.equal(lead.split('. ').length, 1, 'one sentence')
-  assert.ok(lead.includes('all 13 towns') && lead.includes('earliest finisher first'))
+  assert.ok(lead.includes(`all ${SEASON_TOWNS.length} towns`) && lead.includes('earliest finisher first'))
   for (const town of SEASON_TOWNS) assert.ok(lead.includes(town), town)
 })
 
 test('finishers show in the order given with the day they finished, as readable text', () => {
   const r = parseSeasonRecords({
     every_town: {
-      towns: 13,
+      towns: SEASON_TOWNS.length,
       finishers: [
         { name: 'Roadie', t: new Date(2026, 11, 21, 18, 30).toISOString() },
         { name: 'Lifer', t: new Date(2026, 11, 23, 9, 5).toISOString() },
@@ -64,7 +64,7 @@ test('the list shows on the home section and the records page, and the saved sea
 
 const many = (n: number) =>
   parseSeasonRecords({
-    every_town: { towns: 13, finishers: Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, t: new Date(2026, 11, 21, 12, i).toISOString() })) },
+    every_town: { towns: SEASON_TOWNS.length, finishers: Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, t: new Date(2026, 11, 21, 12, i).toISOString() })) },
   })?.everyTown ?? null
 const renderMany = (n: number, expanded: boolean) =>
   staticMarkup(createElement(EveryTownList, { data: many(n), titleId: 't1', expanded, onToggle: () => undefined }))
