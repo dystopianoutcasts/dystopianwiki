@@ -112,7 +112,9 @@ COMMENT ON TABLE aurora.achievement_catalog IS
 -- 2. THE INGEST'S WRITE
 -- ============================================================================
 -- p_unlocks: [{world_id?, username, award_id, award_type, unlocked_at (ISO time)}]. A row's own
--- world_id wins; else p_world; else the server's current world; else the row is skipped.
+-- world_id (the exporter's `w`, a UUID) is translated to the site's world through
+-- aurora.worlds.exporter_world_id and wins; a row without one takes p_world, else the server's
+-- current world; a row whose world matches no recorded world is skipped.
 -- p_catalog: [{award_id, name?, tree?, branch?, rank?, kind?}].
 
 -- A time from JSON: the value, or NULL when it is not a valid ISO time (never raises).
@@ -165,7 +167,20 @@ BEGIN
            src.world_id, src.username, src.award_id, src.award_type,
            LEAST(src.unlocked_at, now())
       FROM (
-        SELECT COALESCE(NULLIF(btrim(e.value ->> 'world_id'), ''), v_world) AS world_id,
+        -- A row's own world is the record's `w`, the EXPORTER's id for the save (a UUID), which
+        -- aurora.worlds keeps as exporter_world_id; the site's world_id is 'w' || seq (032). So the
+        -- row's id is translated through exporter_world_id (a site world_id is accepted as is). A
+        -- row with no world takes v_world; a row whose world matches no recorded world gets NULL and
+        -- is skipped below (no ghost rows).
+        SELECT CASE
+                 WHEN NULLIF(btrim(e.value ->> 'world_id'), '') IS NULL THEN v_world
+                 ELSE (SELECT w.world_id FROM aurora.worlds w
+                        WHERE w.server_id = p_server
+                          AND (w.exporter_world_id = btrim(e.value ->> 'world_id')
+                               OR w.world_id = btrim(e.value ->> 'world_id'))
+                        ORDER BY (w.exporter_world_id = btrim(e.value ->> 'world_id')) DESC NULLS LAST
+                        LIMIT 1)
+               END AS world_id,
                btrim(e.value ->> 'username') AS username,
                btrim(e.value ->> 'award_id') AS award_id,
                e.value ->> 'award_type' AS award_type,

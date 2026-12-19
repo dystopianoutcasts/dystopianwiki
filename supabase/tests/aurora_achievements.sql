@@ -31,10 +31,11 @@ INSERT INTO aurora.servers (id, name, first_seen, last_seen) VALUES
   ('ach-s',    'Achievement Test Server', TIMESTAMPTZ '2026-01-01 00:00:00+00', NOW()),
   ('ach-none', 'No World Server',         TIMESTAMPTZ '2026-01-01 00:00:00+00', NOW());
 
-INSERT INTO aurora.worlds (server_id, world_id, seq, status, detected_by, started_at, ended_at) VALUES
-  ('ach-s',    'w1', 1, 'ended',   'migration', TIMESTAMPTZ '2026-09-01 00:00:00+00', TIMESTAMPTZ '2026-12-01 00:00:00+00'),
-  ('ach-s',    'w2', 2, 'current', 'exporter',  TIMESTAMPTZ '2026-12-01 00:00:00+00', NULL),
-  ('ach-none', 'w1', 1, 'ended',   'migration', TIMESTAMPTZ '2026-09-01 00:00:00+00', TIMESTAMPTZ '2026-12-01 00:00:00+00');
+-- w2 carries the exporter's own id, as a real world does (032): an `ach` record's `w` is that UUID.
+INSERT INTO aurora.worlds (server_id, world_id, seq, status, detected_by, started_at, ended_at, exporter_world_id) VALUES
+  ('ach-s',    'w1', 1, 'ended',   'migration', TIMESTAMPTZ '2026-09-01 00:00:00+00', TIMESTAMPTZ '2026-12-01 00:00:00+00', NULL),
+  ('ach-s',    'w2', 2, 'current', 'exporter',  TIMESTAMPTZ '2026-12-01 00:00:00+00', NULL, '71a84daf-34fd-446e-8e7f-6fbf0250358d'),
+  ('ach-none', 'w1', 1, 'ended',   'migration', TIMESTAMPTZ '2026-09-01 00:00:00+00', TIMESTAMPTZ '2026-12-01 00:00:00+00', NULL);
 UPDATE aurora.servers SET current_world_id = 'w2' WHERE id = 'ach-s';
 
 -- skye has a survivor name; bea's is blank; gus has no players row.
@@ -85,6 +86,19 @@ BEGIN
      > t0 - interval '9 minutes' THEN
     RAISE EXCEPTION 'FAIL: a replay changed the stored time';
   END IF;
+
+  -- The row's world is the EXPORTER's id (what the ingest sends from an `ach` record's `w`):
+  -- translated to the site's world through exporter_world_id, so it lands in w2.
+  r := aurora.record_achievements('ach-s', 'w2', jsonb_build_array(
+    jsonb_build_object('world_id', '71a84daf-34fd-446e-8e7f-6fbf0250358d', 'username', 'uuidrow', 'award_id', 'combat_kills_1',
+                       'award_type', 'rung', 'unlocked_at', (t0 - interval '3 minutes'))
+  ), '[]'::jsonb);
+  IF (r ->> 'unlocks_new')::int <> 1
+     OR NOT EXISTS (SELECT 1 FROM aurora.achievement_unlocks WHERE server_id = 'ach-s' AND world_id = 'w2' AND username = 'uuidrow') THEN
+    RAISE EXCEPTION 'FAIL: an exporter world id was not translated to w2: %', r;
+  END IF;
+  -- uuidrow is not part of the counts below.
+  DELETE FROM aurora.achievement_unlocks WHERE server_id = 'ach-s' AND username = 'uuidrow';
 
   -- No world given and none in the row: the server's current world (w2).
   r := aurora.record_achievements('ach-s', NULL, jsonb_build_array(
