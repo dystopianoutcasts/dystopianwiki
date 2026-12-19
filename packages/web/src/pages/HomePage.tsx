@@ -8,6 +8,7 @@ import { SurvivorsBoard } from '../components/landing/SurvivorsBoard';
 import { SeasonRecords } from '../components/landing/SeasonRecords';
 import { Leaderboard } from '../components/landing/Leaderboard';
 import { OutcastModsShowcase } from '../components/landing/OutcastModsShowcase';
+import { LatestAchievements } from '../components/landing/LatestAchievements';
 import { AboutSection } from '../components/landing/AboutSection';
 import { AnnouncementsSection } from '../components/landing/AnnouncementsSection';
 import { AfterLaunch } from '../components/landing/AfterLaunch';
@@ -47,6 +48,10 @@ export function HomePage() {
           <Leaderboard />
         </AfterLaunch>
         <OutcastModsShowcase />
+        {/* Season 2's shoutout list (migration 056): from the launch, with the other live sections. */}
+        <AfterLaunch>
+          <LatestAchievements />
+        </AfterLaunch>
         <AboutSection />
         <CommunityBanner />
         <SupportSection />

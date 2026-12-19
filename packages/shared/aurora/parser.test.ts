@@ -647,3 +647,83 @@ Deno.test('T79 wpass: counts are optional; a count that is not a number is dropp
   const s = splitLines(`${P1} A1 {"k":"wpass","t":5,"sh":0,"zn":0,"ok":true}.\n`);
   assertEquals([s.records.length, s.stats.parsed, Object.keys(s.stats.unknownKind).length], [1, 1, 0]);
 });
+
+// ---------------------------------------------------------------------------
+// Achievements (056): ach, achcat
+// ---------------------------------------------------------------------------
+
+const ACH_WORLD = '71a84daf-34fd-446e-8e7f-6fbf0250358d';
+const ACH_LINE =
+  `${P1} A1 {"a":"combat_kills_1","k":"ach","t":1797665942048,"ty":"rung","u":"Fanare","w":"${ACH_WORLD}"}.`;
+
+Deno.test('056 ach: the real line from Main parses, every field kept', () => {
+  const r = parseLineDetailed(ACH_LINE);
+  if (!r.ok || r.record.k !== 'ach') throw new Error('not ach');
+  assertEquals(
+    [r.record.u, r.record.a, r.record.ty, r.record.w, r.record.t],
+    ['Fanare', 'combat_kills_1', 'rung', ACH_WORLD, 1797665942048],
+  );
+  for (const ty of ['rung', 'tier', 'step', 'guide']) {
+    const ok = parseLineDetailed(`${P1} A1 {"k":"ach","t":1,"u":"a","a":"x","ty":"${ty}"}.`);
+    assert(ok.ok, `type ${ty} is accepted`);
+  }
+});
+
+Deno.test('056 ach: keys are trimmed; a bad world id is dropped and the record kept', () => {
+  const r = parseLineDetailed(`${P1} A1 {"k":"ach","t":1,"u":"  Fanare ","a":" combat:2 ","ty":"tier","w":"short"}.`);
+  if (!r.ok || r.record.k !== 'ach') throw new Error('not ach');
+  assertEquals([r.record.u, r.record.a, 'w' in r.record], ['Fanare', 'combat:2', false]);
+});
+
+Deno.test('056 ach: a malformed record is dropped (bad-shape), never half-kept', () => {
+  const longName = 'x'.repeat(101);
+  const longId = 'y'.repeat(201);
+  const bad = [
+    '{"k":"ach","t":1,"u":"a","a":"x","ty":"medal"}', // unknown type
+    '{"k":"ach","t":1,"u":"a","a":"x"}', // no type
+    '{"k":"ach","t":1,"u":"   ","a":"x","ty":"rung"}', // blank username
+    '{"k":"ach","t":1,"u":"a","a":"","ty":"rung"}', // blank id
+    '{"k":"ach","t":1,"u":7,"a":"x","ty":"rung"}', // username not a string
+    '{"k":"ach","t":1,"a":"x","ty":"rung"}', // no username
+    `{"k":"ach","t":1,"u":"${longName}","a":"x","ty":"rung"}`, // over-long username
+    `{"k":"ach","t":1,"u":"a","a":"${longId}","ty":"rung"}`, // over-long id
+    '{"k":"ach","u":"a","a":"x","ty":"rung"}', // no time
+    '{"k":"ach","t":"soon","u":"a","a":"x","ty":"rung"}', // time not a number
+  ];
+  for (const json of bad) {
+    const r = parseLineDetailed(`${P1} A1 ${json}.`);
+    assert(!r.ok && r.reason === 'bad-shape', `dropped: ${json.slice(0, 60)}`);
+  }
+});
+
+Deno.test('056 achcat: a part parses; bad entries and bad fields are dropped, not the record', () => {
+  const r = parseLineDetailed(
+    `${P1} A1 {"k":"achcat","t":5,"w":"${ACH_WORLD}","part":1,"of":3,"items":[` +
+      '{"i":"combat_kills_1","n":" First Blood ","tr":"combat","br":"kills","rk":1,"kd":"rung"},' +
+      '{"i":"combat:2","nk":["a","b"],"rk":9,"n":""},' + // rank out of range and blank name dropped
+      '{"i":"   "},' + // no usable id: entry dropped
+      '{"n":"no id"},7,null,"x"]}.',
+  );
+  if (!r.ok || r.record.k !== 'achcat') throw new Error('not achcat');
+  assertEquals(r.record.items, [
+    { i: 'combat_kills_1', n: 'First Blood', tr: 'combat', br: 'kills', rk: 1, kd: 'rung' },
+    { i: 'combat:2' },
+  ]);
+  assertEquals([r.record.w, r.record.part, r.record.of], [ACH_WORLD, 1, 3]);
+});
+
+Deno.test('056 achcat: items must be an array; a bad part counter is dropped; the list is capped', () => {
+  for (const json of ['{"k":"achcat","t":1}', '{"k":"achcat","t":1,"items":{}}', '{"k":"achcat","t":1,"items":"x"}']) {
+    const r = parseLineDetailed(`${P1} A1 ${json}.`);
+    assert(!r.ok && r.reason === 'bad-shape', `dropped: ${json}`);
+  }
+  const many = Array.from({ length: 700 }, (_, i) => `{"i":"id${i}"}`).join(',');
+  const r = parseLineDetailed(`${P1} A1 {"k":"achcat","t":1,"part":-1,"of":"x","items":[${many}]}.`);
+  if (!r.ok || r.record.k !== 'achcat') throw new Error('not achcat');
+  assertEquals([r.record.items.length, 'part' in r.record, 'of' in r.record], [500, false, false]);
+});
+
+Deno.test('056 achsum stays an unknown kind, skipped and counted, never a failure', () => {
+  const s = splitLines(`${P1} A1 {"k":"achsum","t":1,"u":"a"}.\n${ACH_LINE}\n`);
+  assertEquals([s.records.length, s.stats.parsed, s.stats.unknownKind['achsum']], [1, 1, 1]);
+});

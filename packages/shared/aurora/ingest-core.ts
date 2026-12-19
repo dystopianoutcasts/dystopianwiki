@@ -23,6 +23,8 @@
 
 import { inList } from './rest.ts';
 import type {
+  AchcatRecord,
+  AchRecord,
   AuroraRecord,
   BootRecord,
   CatalogRecord,
@@ -44,7 +46,7 @@ import type {
   ZgridRecord,
   ZoneRecord,
 } from './parser.ts';
-import { isVehicleScriptName, ZGRID_LEGACY_BIN } from './parser.ts';
+import { ACH_TYPES, isVehicleScriptName, ZGRID_LEGACY_BIN } from './parser.ts';
 
 export type Row = Record<string, unknown>;
 
@@ -743,6 +745,24 @@ export function buildPlan(records: AuroraRecord[], serverId: string, opts: PlanO
     });
   }
 
+  // --- achievements (056) ----------------------------------------------------------
+  // `ach` (one award as it is earned) and `achcat` (the award catalog, in parts) go to ONE
+  // call, aurora.record_achievements. Not liveOnly: an unlock is keyed (server, world, player,
+  // award), so a replay or the backfill inserts nothing twice, and it carries the time it was
+  // earned, not the ingest's clock. The catalog is an upsert that never erases a stored name.
+  // optional: 056 may not be applied yet, and a missing function must never hold the cursor.
+  const achRows = buildAchievementRows(byKind(records, 'ach'));
+  const achcatRows = buildAchievementCatalogRows(byKind(records, 'achcat'));
+  if (achRows.length > 0 || achcatRows.length > 0) {
+    rpcs.push({
+      fn: 'record_achievements',
+      args: { p_server: serverId, p_world: pWorld, p_unlocks: achRows, p_catalog: achcatRows },
+      rows: achRows.length + achcatRows.length,
+      why: `${achRows.length} achievement unlocks, ${achcatRows.length} catalog entries`,
+      optional: true,
+    });
+  }
+
   // --- safehouse and zone passes (040, T79) -----------------------------------------
   // The exporter ends every slow-world pass with ONE `wpass` marker carrying the
   // pass's t, after that pass's `sh` and `zone` records (same t). The newest marker
@@ -1041,6 +1061,59 @@ export function buildLeaderboardRows(r: LbRecord): Row[] {
     });
   }
   return [...byUser.values()];
+}
+
+/**
+ * Rows for aurora.record_achievements' p_unlocks (056): one per (world, username, award id),
+ * the EARLIEST time when the batch holds the same award twice (a replayed line), every key
+ * present except world_id, which is left out when the record carries none (the function then
+ * uses the batch's world). A record the parser would have dropped, or whose time is not a
+ * date, is skipped. Never throws.
+ */
+export function buildAchievementRows(records: AchRecord[]): Row[] {
+  const byKey = new Map<string, Row>();
+  for (const r of records) {
+    if (typeof r !== 'object' || r === null) continue;
+    if (typeof r.u !== 'string' || typeof r.a !== 'string' || typeof r.ty !== 'string') continue;
+    const username = r.u.trim().slice(0, 100);
+    const awardId = r.a.trim().slice(0, 200);
+    if (username === '' || awardId === '' || !ACH_TYPES.includes(r.ty)) continue;
+    if (typeof r.t !== 'number' || !Number.isFinite(r.t) || Number.isNaN(new Date(r.t).getTime())) continue;
+    const world = typeof r.w === 'string' && r.w !== '' ? r.w : null;
+    const key = `${world ?? ''}\u0000${username}\u0000${awardId}`;
+    const prev = byKey.get(key);
+    if (prev !== undefined && Date.parse(prev.unlocked_at as string) <= r.t) continue;
+    const row: Row = { username, award_id: awardId, award_type: r.ty, unlocked_at: toIso(r.t) };
+    if (world !== null) row.world_id = world;
+    byKey.set(key, row);
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Rows for aurora.record_achievements' p_catalog (056): one per award id, a later part's
+ * value replacing an earlier one only when it has one (a part with no name never erases a
+ * name). Keys present only when the mod sent them. Never throws.
+ */
+export function buildAchievementCatalogRows(records: AchcatRecord[]): Row[] {
+  const byId = new Map<string, Row>();
+  for (const rec of records) {
+    if (!Array.isArray(rec.items)) continue;
+    for (const item of rec.items as unknown[]) {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) continue;
+      const e = item as Record<string, unknown>;
+      if (typeof e.i !== 'string' || e.i.trim() === '') continue;
+      const id = e.i.trim().slice(0, 200);
+      const row = byId.get(id) ?? { award_id: id };
+      if (typeof e.n === 'string' && e.n.trim() !== '') row.name = e.n.trim().slice(0, 200);
+      if (typeof e.tr === 'string' && e.tr.trim() !== '') row.tree = e.tr.trim().slice(0, 100);
+      if (typeof e.br === 'string' && e.br.trim() !== '') row.branch = e.br.trim().slice(0, 100);
+      if (typeof e.kd === 'string' && e.kd.trim() !== '') row.kind = e.kd.trim().slice(0, 50);
+      if (typeof e.rk === 'number' && Number.isInteger(e.rk) && e.rk >= 1 && e.rk <= 4) row.rank = e.rk;
+      byId.set(id, row);
+    }
+  }
+  return [...byId.values()];
 }
 
 const DEATH_SOURCES = ['isdead', 'chardeath', 'dodeathlog', 'cosmicmap'];

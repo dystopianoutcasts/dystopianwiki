@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useServerNow } from '../../hooks/useServerNow';
 import { useHomeSummary } from '../../hooks/useHomeSummary';
+import { useAchievementCounts } from '../../hooks/useAchievements';
+import { achievementCounterValue } from '../../lib/achievements';
 import { counterText, TBD } from '../../lib/homeSummary';
 import { dayCaption, viewerTimeZone } from '../../lib/homeSummaryRpc';
 import { chooseNameMode, loadNameMode, NAME_MODE_STORAGE_KEY, shownName, type NameMode } from '../../lib/nameMode';
@@ -120,6 +122,7 @@ function Counter({ value, label }: { value: number | null | undefined; label: st
 export function ServerNow() {
   const { dots, online } = useServerNow();
   const { summary } = useHomeSummary();
+  const { counts: achievementCounts } = useAchievementCounts();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -324,6 +327,9 @@ export function ServerNow() {
           {VEHICLES_FEATURE_ENABLED ? <Counter value={summary?.vehicles} label="vehicles on the map" /> : null}
           <Counter value={summary?.zombiesKilledToday} label="zombies killed today" />
           <Counter value={summary?.playersKilledToday} label="survivors lost today" />
+          {/* Migration 056. "Today" is counted in the same time zone as the counters above. */}
+          <Counter value={achievementCounterValue(achievementCounts, 'today')} label="achievements today" />
+          <Counter value={achievementCounterValue(achievementCounts, 'season')} label="achievements this season" />
         </ul>
         <p className="home-counters__note">{dayCaption(summary?.dayTz, viewerTimeZone())}</p>
 

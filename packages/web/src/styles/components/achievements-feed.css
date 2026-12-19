@@ -1,0 +1,48 @@
+/**
+ * Home page "Latest achievements" (components/landing/LatestAchievements.tsx, migration 056).
+ * Site tokens only. The list is plain text rows: no colour carries meaning, the award is bold.
+ */
+
+.ach-feed {
+  list-style: none;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  background: var(--color-surface);
+}
+
+.ach-feed__row {
+  padding: var(--spacing-3) var(--spacing-4);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ach-feed__row + .ach-feed__row {
+  border-top: 1px solid var(--color-border);
+}
+
+.ach-feed__who {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.ach-feed__what strong {
+  color: var(--color-text-primary);
+}
+
+.ach-feed__when {
+  display: inline-block;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+/* Phone: the time drops to its own line under the sentence. */
+@media (max-width: 480px) {
+  .ach-feed__when {
+    display: block;
+  }
+}

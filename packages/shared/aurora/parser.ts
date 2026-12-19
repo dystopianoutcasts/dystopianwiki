@@ -104,6 +104,18 @@
 //            deletes nothing. `ok` must be a boolean or the record is dropped
 //            (bad-shape); `sh` / `zn` are optional and dropped when not numbers. It
 //            maps to no table: the importer hands t to aurora.apply_world_pass (040).
+//   ach      u username, a award id, ty "rung" | "tier" | "step" | "guide", w the world
+//            id (the same id as `world`), t when it was earned: one per award at the moment
+//            the player earns it (OutcastAchievements 0.13.01, OAC_Website.lua). A record
+//            whose u or a is blank or longer than 100 / 200 characters, or whose ty is not
+//            one of the four, is dropped (bad-shape); a bad w is dropped, the record kept.
+//            It feeds aurora.record_achievements (056).
+//   achcat   w world id, items [{i award id, n English name (only when resolved), tr tree
+//            or group, br branch or category, rk tier rank 1-4, kd kind}], part, of: the
+//            award catalog, split in parts (at boot and every 6 real hours). `items` must
+//            be an array or the record is dropped; a bad ENTRY (no usable i) is dropped, a
+//            bad optional field of an entry is dropped, at most 500 entries are kept.
+//            Also 056. (A third kind of the mod, achsum, is not read: it is an unknown kind.)
 //
 // `boot.gv` (exporter 0.5.0) is the game version; it becomes servers.game_version.
 // `hb.st.game` also carries zombies-killed, world-age-hours, oa-ev-zombie-dead and
@@ -140,6 +152,8 @@ export const KINDS = [
   'lb',
   'vscr',
   'wpass',
+  'ach',
+  'achcat',
   // Diagnostic kinds: known so they are not reported as unknown, but they map
   // to no table - buildPlan produces no rows for them.
   'probe',
@@ -484,6 +498,45 @@ export interface WpassRecord extends BaseRecord {
   zn?: number;
 }
 
+/** The four award types the mod sends (OAC_Website.lua). */
+export const ACH_TYPES = ['rung', 'tier', 'step', 'guide'] as const;
+export type AchType = (typeof ACH_TYPES)[number];
+
+/** Longest username and award id kept (056's CHECKs), and the other achcat caps. */
+export const ACH_USERNAME_MAX = 100;
+export const ACH_ID_MAX = 200;
+export const ACH_TEXT_MAX = 100;
+export const ACH_NAME_MAX = 200;
+export const ACHCAT_ITEMS_MAX = 500;
+
+/** One award, at the moment a player earned it (OutcastAchievements `ach`). */
+export interface AchRecord extends BaseRecord {
+  k: 'ach';
+  u: string;
+  a: string;
+  ty: AchType;
+  w?: string;
+}
+
+/** One entry of an `achcat` record: the parser has already dropped bad entries and bad fields. */
+export interface AchcatItem {
+  i: string;
+  n?: string;
+  tr?: string;
+  br?: string;
+  rk?: number;
+  kd?: string;
+}
+
+/** The award catalog, one part of it (OutcastAchievements `achcat`). */
+export interface AchcatRecord extends BaseRecord {
+  k: 'achcat';
+  w?: string;
+  items: AchcatItem[];
+  part?: number;
+  of?: number;
+}
+
 /** Longest vehicle script name kept, in characters (038's CHECK). */
 export const VEHICLE_SCRIPT_MAX = 120;
 
@@ -520,7 +573,9 @@ export type AuroraRecord =
   | FacsRecord
   | LbRecord
   | VscrRecord
-  | WpassRecord;
+  | WpassRecord
+  | AchRecord
+  | AchcatRecord;
 
 export type ParseFailure =
   | 'not-aurora' // no A1 marker: someone else's log line
@@ -585,6 +640,27 @@ export function isLbEntry(v: unknown): v is LbEntry {
     isCount(v.lk) &&
     isCount(v.lh)
   );
+}
+
+/** A non-empty string once trimmed, at most `max` characters (trimmed). */
+function isBoundedStr(v: unknown, max: number): v is string {
+  return isStr(v) && v.trim() !== '' && v.trim().length <= max;
+}
+
+/** One usable `achcat` entry: it needs an award id; every other field is optional. */
+function isAchcatItem(v: unknown): v is Record<string, unknown> {
+  return isPlainObject(v) && isBoundedStr(v.i, ACH_ID_MAX);
+}
+
+/** The entry reduced to the fields we keep: trimmed, bounded, a bad optional field dropped. */
+function cleanAchcatItem(v: Record<string, unknown>): AchcatItem {
+  const item: AchcatItem = { i: (v.i as string).trim() };
+  if (isBoundedStr(v.n, ACH_NAME_MAX)) item.n = v.n.trim();
+  if (isBoundedStr(v.tr, ACH_TEXT_MAX)) item.tr = v.tr.trim();
+  if (isBoundedStr(v.br, ACH_TEXT_MAX)) item.br = v.br.trim();
+  if (typeof v.rk === 'number' && Number.isInteger(v.rk) && v.rk >= 1 && v.rk <= 4) item.rk = v.rk;
+  if (isBoundedStr(v.kd, 50)) item.kd = v.kd.trim();
+  return item;
 }
 
 /** A kill counter: a non-negative whole number. */
@@ -657,6 +733,17 @@ function checkShape(o: Record<string, unknown>): boolean {
       // Lenient: only `ok` decides what the marker means, so only `ok` is required.
       // A bad count is dropped after the check, never a shape failure.
       return typeof o.ok === 'boolean';
+    case 'ach':
+      // Strict: an award is counted once per player, so a record that cannot be keyed
+      // (blank or over-long username or id, a type we do not know) is dropped, never guessed.
+      return (
+        isBoundedStr(o.u, ACH_USERNAME_MAX) &&
+        isBoundedStr(o.a, ACH_ID_MAX) &&
+        isStr(o.ty) &&
+        (ACH_TYPES as readonly string[]).includes(o.ty)
+      );
+    case 'achcat':
+      return Array.isArray(o.items);
     case 'npcgone':
     case 'npcogone':
       return isStr(o.id) && o.id !== '';
@@ -696,6 +783,19 @@ export function parseLineDetailed(line: string): ParseResult {
   if (o.k === 'lb') {
     o.e = Array.isArray(o.e) ? o.e.filter(isLbEntry) : [];
     if (o.src !== undefined && !isStr(o.src)) delete o.src;
+  }
+  // Awards: trimmed keys; a world id that is not one is dropped (the importer uses the batch's world).
+  if (o.k === 'ach') {
+    o.u = (o.u as string).trim();
+    o.a = (o.a as string).trim();
+    if (o.w !== undefined && !(isStr(o.w) && WORLD_ID_PATTERN.test(o.w))) delete o.w;
+  }
+  // The catalog: bad entries dropped, the rest cleaned and capped; bad part counters dropped.
+  if (o.k === 'achcat') {
+    o.items = (o.items as unknown[]).filter(isAchcatItem).slice(0, ACHCAT_ITEMS_MAX).map(cleanAchcatItem);
+    if (o.w !== undefined && !(isStr(o.w) && WORLD_ID_PATTERN.test(o.w))) delete o.w;
+    if (o.part !== undefined && !isKillCounter(o.part)) delete o.part;
+    if (o.of !== undefined && !isKillCounter(o.of)) delete o.of;
   }
   // The script list: entries that are not usable script names dropped, the rest kept.
   if (o.k === 'vscr') o.n = (o.n as unknown[]).filter(isVehicleScriptName);

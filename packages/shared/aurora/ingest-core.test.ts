@@ -1,5 +1,7 @@
 // Run with: deno test packages/shared/aurora/ingest-core.test.ts
 import {
+  buildAchievementCatalogRows,
+  buildAchievementRows,
   buildFactionRows,
   buildLeaderboardRows,
   buildLifeSampleRows,
@@ -27,7 +29,7 @@ import {
 } from './ingest-core.ts';
 import { parseLineDetailed } from './parser.ts';
 import { inList } from './rest.ts';
-import type { AuroraRecord, FacsRecord, HbRecord, LbRecord, NpcOutpostRecord, NpcRecord, PosRecord, VscrRecord } from './parser.ts';
+import type { AchcatRecord, AchRecord, AuroraRecord, FacsRecord, HbRecord, LbRecord, NpcOutpostRecord, NpcRecord, PosRecord, VscrRecord } from './parser.ts';
 
 function assertEquals<T>(actual: T, expected: T, msg = ''): void {
   const a = JSON.stringify(actual);
@@ -1950,4 +1952,101 @@ Deno.test('T79 apply_world_pass: a missing function (040 not applied) is an opti
     threw = true;
   }
   assert(threw, 'a 5xx is not skipped');
+});
+
+// ---------------------------------------------------------------------------
+// Achievements (056): record_achievements
+// ---------------------------------------------------------------------------
+
+const ACH_W = '71a84daf-34fd-446e-8e7f-6fbf0250358d';
+const ACH_REAL =
+  `A1 {"a":"combat_kills_1","k":"ach","t":1797665942048,"ty":"rung","u":"Fanare","w":"${ACH_W}"}`;
+
+Deno.test('056 record_achievements: one optional, not-liveOnly call carrying the unlocks and the catalog', () => {
+  const recs = parsedLines([
+    ACH_REAL,
+    'A1 {"k":"ach","t":1797665943000,"u":"Rax","a":"combat:2","ty":"tier"}',
+    'A1 {"k":"achcat","t":1797665944000,"items":[{"i":"combat_kills_1","n":"First Blood","tr":"combat","rk":1,"kd":"rung"}]}',
+  ]);
+  const plan = buildPlan(recs, SERVER, { worldId: 'w2', seenAt: '2026-12-19T12:00:00.000Z' });
+  const calls = plan.rpcs.filter((r) => r.fn === 'record_achievements');
+  assertEquals(calls.length, 1, 'one call per batch');
+  assertEquals(calls[0].optional, true, 'optional: a missing 056 never holds the cursor');
+  assertEquals(calls[0].liveOnly, undefined, 'not liveOnly: unlocks are idempotent, the backfill may send them');
+  assertEquals(calls[0].rows, 3);
+  assertEquals(calls[0].args, {
+    p_server: SERVER,
+    p_world: 'w2',
+    p_unlocks: [
+      { username: 'Fanare', award_id: 'combat_kills_1', award_type: 'rung', unlocked_at: '2026-12-19T07:39:02.048Z', world_id: ACH_W },
+      { username: 'Rax', award_id: 'combat:2', award_type: 'tier', unlocked_at: '2026-12-19T07:39:03.000Z' },
+    ],
+    p_catalog: [{ award_id: 'combat_kills_1', name: 'First Blood', tree: 'combat', kind: 'rung', rank: 1 }],
+  });
+  // No world known: an explicit null.
+  assertEquals(rpcCall(buildPlan(recs, SERVER, {}), 'record_achievements')!.args.p_world, null);
+  // No achievement lines: no call.
+  assertEquals(rpcCall(buildPlan(parsedLines(['A1 {"k":"boot","t":1}']), SERVER, {}), 'record_achievements'), undefined);
+});
+
+Deno.test('056 record_achievements: a replayed record is one row (the earliest time), never two', () => {
+  const rows = buildAchievementRows(
+    parsedLines([
+      ACH_REAL,
+      `A1 {"a":"combat_kills_1","k":"ach","t":1797665900000,"ty":"rung","u":"Fanare","w":"${ACH_W}"}`,
+      ACH_REAL,
+      // the same award for another player, and for the same player in another season: separate rows
+      `A1 {"a":"combat_kills_1","k":"ach","t":1797665942048,"ty":"rung","u":"Rax","w":"${ACH_W}"}`,
+      'A1 {"a":"combat_kills_1","k":"ach","t":1797665942048,"ty":"rung","u":"Fanare","w":"00000000-aaaa-bbbb-cccc-000000000000"}',
+    ]) as AchRecord[],
+  );
+  assertEquals(rows.length, 3);
+  assertEquals(rows[0].unlocked_at, new Date(1797665900000).toISOString());
+});
+
+Deno.test('056 record_achievements: a malformed record never reaches the plan, bad rows past the parser are skipped', () => {
+  // Through the parser: an unknown type is dropped before the plan.
+  const dropped = parseLineDetailed('[02-10-26 12:00:00.000] A1 {"k":"ach","t":1,"u":"a","a":"x","ty":"medal"}.');
+  assert(!dropped.ok, 'dropped by the parser');
+  // The builder alone, past the parser: it never throws and keeps only the good row.
+  const raw = [
+    { k: 'ach', t: 1000, u: ' ok ', a: 'a1', ty: 'step' },
+    { k: 'ach', t: 1000, u: 'bad', a: 'a1', ty: 'medal' },
+    { k: 'ach', t: Number.POSITIVE_INFINITY, u: 'bad', a: 'a1', ty: 'step' },
+    { k: 'ach', t: 8.64e15 + 1, u: 'bad', a: 'a1', ty: 'step' }, // not a valid date: toIso would throw
+    { k: 'ach', t: 1000, u: '', a: 'a1', ty: 'step' },
+    { k: 'ach', t: 1000, u: 7, a: 'a1', ty: 'step' },
+    null,
+  ] as unknown as AchRecord[];
+  assertEquals(buildAchievementRows(raw), [
+    { username: 'ok', award_id: 'a1', award_type: 'step', unlocked_at: '1970-01-01T00:00:01.000Z' },
+  ]);
+});
+
+Deno.test('056 record_achievements: catalog parts merge, a part without a name never erases one', () => {
+  const rows = buildAchievementCatalogRows(
+    parsedLines([
+      'A1 {"k":"achcat","t":1,"part":1,"of":2,"items":[{"i":"a","n":"Alpha","tr":"t1"},{"i":"b"}]}',
+      'A1 {"k":"achcat","t":1,"part":2,"of":2,"items":[{"i":"a","br":"br1","rk":2},{"i":"c","n":"Gamma","kd":"tier"}]}',
+    ]) as AchcatRecord[],
+  );
+  assertEquals(rows, [
+    { award_id: 'a', name: 'Alpha', tree: 't1', branch: 'br1', rank: 2 },
+    { award_id: 'b' },
+    { award_id: 'c', name: 'Gamma', kind: 'tier' },
+  ]);
+  assertEquals(buildAchievementCatalogRows([{ k: 'achcat', t: 1, items: 'x' } as unknown as AchcatRecord]), []);
+});
+
+Deno.test('056 record_achievements: a missing function (056 not applied) is an optional error, noted, never thrown', async () => {
+  const plan = buildPlan(parsedLines([ACH_REAL]), SERVER, {});
+  const call = rpcCall(plan, 'record_achievements')!;
+  const missing = new Error(
+    'rpc record_achievements: 404 {"code":"PGRST202","message":"Could not find the function aurora.record_achievements(p_catalog, p_server, p_unlocks, p_world) in the schema cache"}',
+  );
+  assert(isMissingObjectError(missing), 'PGRST202 reads as a missing object');
+  const notes: OptionalError[] = [];
+  const wrote = await runPlanStep(call.optional, () => Promise.reject(missing), (e) => noteOptionalError(notes, call.fn, e));
+  assertEquals(wrote, false, 'skipped');
+  assertEquals(notes[0].what, 'record_achievements');
 });
