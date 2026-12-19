@@ -43,7 +43,8 @@ import { FindPlayer } from '../panels/FindPlayer'
 import { WatchCars } from '../panels/WatchCars'
 import { WatchNotice } from '../panels/WatchNotice'
 import { MapNotices } from '../panels/MapNotices'
-import { LINK_FEATURE_ENABLED } from '../config'
+import { LINK_FEATURE_ENABLED, VEHICLES_FEATURE_ENABLED } from '../config'
+import { withFeatureFlags } from '../state/features'
 import { playersNote } from './playersNote'
 import { SEARCH_STREET_ZOOM, SEARCH_PLAYER_ZOOM } from '../map/MapView'
 
@@ -150,13 +151,18 @@ export function MapPage() {
   const { streets: rawStreets, error: streetsError } = useStreets()
   const { areas: rawAreas, error: areasError } = useAreas()
 
-  const [prefs, setPrefs] = useState(() => loadLayerPrefs())
+  const [savedPrefs, setPrefs] = useState(() => loadLayerPrefs())
+  // The prefs every layer, the key and the data hooks use: a layer whose feature flag is off
+  // (config.ts VEHICLES_FEATURE_ENABLED / NPCS_FEATURE_ENABLED) is off whatever was saved.
+  const prefs = useMemo(() => withFeatureFlags(savedPrefs), [savedPrefs])
+  // Vehicles off: no watch list is read (a null user makes no request) and no sighting is kept.
+  const watchUserId = VEHICLES_FEATURE_ENABLED ? user?.id ?? null : null
   const [nameMode, setNameMode] = useState<NameMode>(() => loadNameMode())
   const { worldMap: rawWorldMap, error: worldMapError } = useWorldMap(prefs.worldMap)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [flyTo, setFlyTo] = useState<{ x: number; y: number; zoom: number } | null>(null)
   // T72: the signed-in viewer's watched car types. Signed out: empty, and no request is made.
-  const watches = useWatches(client, serverId, user?.id ?? null, authLoading)
+  const watches = useWatches(client, serverId, watchUserId, authLoading)
 
   const {
     profiles,
@@ -210,7 +216,7 @@ export function MapPage() {
     () => watchingEntries(watches.watching, catalog, vehicleNames, vehicles.data),
     [watches.watching, catalog, vehicleNames, vehicles.data],
   )
-  const sightings = useSightings(user?.id ?? null, vehicles.data, vehicles.fullSeq, split.matches, watches.watching)
+  const sightings = useSightings(watchUserId, vehicles.data, vehicles.fullSeq, split.matches, watches.watching)
   const matchesOf = useCallback(
     (script: string) => split.matches.filter((v) => v.script_name === script).sort((a, b) => vehicleKey(a).localeCompare(vehicleKey(b))),
     [split.matches],
@@ -317,7 +323,7 @@ export function MapPage() {
         flyTo={flyTo}
         overlay={
           <>
-            {user ? (
+            {VEHICLES_FEATURE_ENABLED && user ? (
               <WatchNotice pending={sightings.pending} matches={split.matches} names={vehicleNames} onFly={flyToCar} onDismiss={sightings.dismiss} />
             ) : null}
             <MapKey prefs={prefs} viewer={{ isAdmin, hasLinked: own.size > 0, watching: user !== null && watches.watching.size > 0 }} onClose={closeMapKey} />
@@ -342,18 +348,20 @@ export function MapPage() {
         <NameModeToggle mode={nameMode} onChange={onNameModeChange} />
         <StreetSearch streets={streets} onSelect={onSelectStreet} />
         <FindPlayer players={findable} onSelect={(pos) => setFlyTo({ x: pos.x, y: pos.y, zoom: SEARCH_PLAYER_ZOOM })} />
-        <WatchCars
-          status={watches.status}
-          catalog={catalog}
-          watching={watchingList}
-          watchedSet={watches.watching}
-          message={watches.message}
-          matchesOf={matchesOf}
-          onAdd={watches.add}
-          onRemove={watches.remove}
-          onFly={flyToCar}
-          onRetry={watches.retry}
-        />
+        {VEHICLES_FEATURE_ENABLED ? (
+          <WatchCars
+            status={watches.status}
+            catalog={catalog}
+            watching={watchingList}
+            watchedSet={watches.watching}
+            message={watches.message}
+            matchesOf={matchesOf}
+            onAdd={watches.add}
+            onRemove={watches.remove}
+            onFly={flyToCar}
+            onRetry={watches.retry}
+          />
+        ) : null}
         <RosterPanel profiles={profiles.data} error={profiles.error} mode={nameMode} />
         {isAdmin ? <HealthPanel latest={latest} samples={samples} error={healthError} now={now} /> : null}
         {isAdmin ? <MapNotices noTiles={noTiles} pendingWorld={serverMaps.pendingWorld} /> : null}

@@ -230,13 +230,14 @@ describe('T72: wiring (source text)', () => {
   const wrapper = read('./WatchCars.tsx')
 
   it('useAuroraData fetches vehicles while watching, even with the Vehicles layer off', () => {
-    expect(data).toMatch(/enabled: prefs\.vehicles \|\| watching\.size > 0,/)
+    // 2026-12-19: behind VEHICLES_FEATURE_ENABLED (config.ts), off for now.
+    expect(data).toMatch(/enabled: VEHICLES_FEATURE_ENABLED && \(prefs\.vehicles \|\| watching\.size > 0\),/)
   })
 
-  it('MapPage mounts the panel after "Find a player" and the notice in the map overlay', () => {
+  it('MapPage mounts the panel after "Find a player" and the notice in the map overlay, both behind the vehicles flag', () => {
     const aside = page.slice(page.indexOf('<aside'), page.indexOf('</aside>'))
-    expect(aside).toMatch(/<FindPlayer [\s\S]*\/>\s*<WatchCars\b/)
-    expect(page).toMatch(/overlay=\{\s*<>[\s\S]*<WatchNotice /)
+    expect(aside).toMatch(/<FindPlayer [\s\S]*\/>\s*\{VEHICLES_FEATURE_ENABLED \? \(\s*<WatchCars\b/)
+    expect(page).toMatch(/overlay=\{\s*<>[\s\S]*\{VEHICLES_FEATURE_ENABLED && user \? \(\s*<WatchNotice /)
     expect(aside).not.toContain('WatchNotice')
   })
 

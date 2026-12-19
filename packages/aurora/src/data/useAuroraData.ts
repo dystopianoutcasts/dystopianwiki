@@ -6,7 +6,7 @@
 // every LIVE_POLL_MS, incrementally, with a full fetch every INGEST_INTERVAL_MS.
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
-import { INGEST_INTERVAL_MS, LIVE_POLL_MS, SLOW_POLL_MS, VERY_SLOW_POLL_MS, LINK_FEATURE_ENABLED } from '../config'
+import { INGEST_INTERVAL_MS, LIVE_POLL_MS, SLOW_POLL_MS, VERY_SLOW_POLL_MS, LINK_FEATURE_ENABLED, NPCS_FEATURE_ENABLED, VEHICLES_FEATURE_ENABLED } from '../config'
 import { useDataset } from './useDataset'
 import { useLiveDataset } from './useLiveDataset'
 import { VEHICLE_NAMES_POLL_MS, vehicleNameMap } from './vehicleNames'
@@ -73,8 +73,10 @@ export function useAuroraData(client: SupabaseClient, serverId: string, prefs: L
   // chosen by role so the two row shapes never mix in what's held.
   // T72: a viewer watching for a car needs the vehicles even with the Vehicles layer off; only the
   // matches are drawn then (MapView).
+  // VEHICLES_FEATURE_ENABLED / NPCS_FEATURE_ENABLED (config.ts): off, none of that data is fetched,
+  // whatever the prefs or watch list passed in (MapPage already gates both; this keeps it so).
   const vehicles = useLiveDataset({
-    enabled: prefs.vehicles || watching.size > 0,
+    enabled: VEHICLES_FEATURE_ENABLED && (prefs.vehicles || watching.size > 0),
     fetchFull: () => (isAdmin ? fetchVehiclesAdmin(client, serverId) : fetchVehiclesPublic(client, serverId)),
     // The admin read is an RPC with no `t > since`: it is a full fetch every poll, the whole
     // ~600 kB car list, so an admin polls on the ingest interval rather than every 10 s (usage, 2026-11-01).
@@ -89,16 +91,16 @@ export function useAuroraData(client: SupabaseClient, serverId: string, prefs: L
   // A-Life NPCs (migration 029): public, spoilers already filtered by the database. Groups
   // are a small set (under ~100 rows) read in full on the live interval; outposts barely
   // move, so they ride the slow one. An admin gets the RPC's extra fields instead.
-  const npcGroups = useDataset(prefs.npcGroups, () => fetchNpcGroups(client, serverId, isAdmin), LIVE_POLL_MS)
-  const npcOutposts = useDataset(prefs.npcOutposts, () => fetchNpcOutposts(client, serverId, isAdmin), SLOW_POLL_MS)
+  const npcGroups = useDataset(NPCS_FEATURE_ENABLED && prefs.npcGroups, () => fetchNpcGroups(client, serverId, isAdmin), LIVE_POLL_MS)
+  const npcOutposts = useDataset(NPCS_FEATURE_ENABLED && prefs.npcOutposts, () => fetchNpcOutposts(client, serverId, isAdmin), SLOW_POLL_MS)
   // Death markers (migration 030): one per player, hours to years old, so the slow interval is plenty.
   const deaths = useDataset(prefs.deaths, () => fetchDeaths(client, serverId, isAdmin), SLOW_POLL_MS)
   // Car display names (migration 031): read on load, then rarely; the map stays empty until 031 is live.
-  const vehicleNameRows = useDataset(true, () => fetchVehicleNames(client), VEHICLE_NAMES_POLL_MS)
+  const vehicleNameRows = useDataset(VEHICLES_FEATURE_ENABLED, () => fetchVehicleNames(client), VEHICLE_NAMES_POLL_MS)
   const vehicleNames = useMemo(() => vehicleNameMap(vehicleNameRows.data), [vehicleNameRows.data])
   // T72: every script the game server loaded (038 + exporter 0.7.3), for the "Watch for a car"
   // catalogue. Signed-in viewers only (the panel is theirs), on the names' cadence; missing is empty.
-  const vehicleScripts = useDataset(user !== null, () => fetchVehicleScripts(client, serverId), VEHICLE_NAMES_POLL_MS)
+  const vehicleScripts = useDataset(VEHICLES_FEATURE_ENABLED && user !== null, () => fetchVehicleScripts(client, serverId), VEHICLE_NAMES_POLL_MS)
   const zones = useDataset(prefs.zones, () => fetchZones(client, serverId), VERY_SLOW_POLL_MS)
   // The zombie grid changes once a minute (the exporter's zgrid cadence), so it stays at the ingest interval.
   const grid = useDataset(prefs.zombieHeat, () => fetchZombieGrid(client, serverId), INGEST_INTERVAL_MS)
@@ -141,8 +143,8 @@ export function useAuroraData(client: SupabaseClient, serverId: string, prefs: L
   useEffect(() => {
     positions.refresh()
     vehicles.refresh()
-    if (prefs.npcGroups) npcGroups.refresh()
-    if (prefs.npcOutposts) npcOutposts.refresh()
+    if (NPCS_FEATURE_ENABLED && prefs.npcGroups) npcGroups.refresh()
+    if (NPCS_FEATURE_ENABLED && prefs.npcOutposts) npcOutposts.refresh()
     if (prefs.deaths) deaths.refresh()
     // refresh functions are stable; only the identity change should trigger this
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,8 +156,8 @@ export function useAuroraData(client: SupabaseClient, serverId: string, prefs: L
   // stale mix of the two shapes.
   useEffect(() => {
     vehicles.refresh()
-    if (prefs.npcGroups) npcGroups.refresh()
-    if (prefs.npcOutposts) npcOutposts.refresh()
+    if (NPCS_FEATURE_ENABLED && prefs.npcGroups) npcGroups.refresh()
+    if (NPCS_FEATURE_ENABLED && prefs.npcOutposts) npcOutposts.refresh()
     if (prefs.deaths) deaths.refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin])

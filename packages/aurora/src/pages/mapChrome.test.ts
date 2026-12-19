@@ -107,7 +107,8 @@ describe('T34: server health is for admins only', () => {
 
   it('useAuroraData keeps vehicles available to everyone, only gated on the layer toggle', () => {
     // T72: or while the viewer watches for a car; the layer toggle alone still turns it on.
-    expect(useAuroraDataSrc).toMatch(/enabled: prefs\.vehicles \|\| watching\.size > 0,/)
+    // 2026-12-19: everything behind VEHICLES_FEATURE_ENABLED, still with no sign-in gate.
+    expect(useAuroraDataSrc).toMatch(/enabled: VEHICLES_FEATURE_ENABLED && \(prefs\.vehicles \|\| watching\.size > 0\),/)
     expect(useAuroraDataSrc).not.toMatch(/enabled: prefs\.vehicles && user/)
   })
 })

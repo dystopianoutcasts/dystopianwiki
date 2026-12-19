@@ -11,6 +11,21 @@ export const DEFAULT_SERVER_ID = 'outcasts-main'
 export const LINK_FEATURE_ENABLED = false
 
 /**
+ * Owner decision 2026-12-19: finding and locating vehicles is off, behind an admin flag switched
+ * in code only. Off: no Vehicles layer, no "Watch for a car" panel or "Spotted" notice, no vehicle
+ * rows in the map key, and none of their data is fetched (vehicles, the watch list, vehicle names
+ * and types). Set to true and rebuild to bring it all back (state/features.ts).
+ */
+export const VEHICLES_FEATURE_ENABLED = false
+
+/**
+ * Owner decision 2026-12-19: every NPC feature is off, behind an admin flag switched in code only.
+ * Off: no NPC groups or NPC outposts layers, no NPC rows in the map key, and no NPC data fetched.
+ * Set to true and rebuild to bring it back (state/features.ts).
+ */
+export const NPCS_FEATURE_ENABLED = false
+
+/**
  * T20 (2026-09-29): the map is served from /map/ on the wiki's own domain, and
  * the tile pyramid is committed alongside it at map/tiles. A relative default -
  * no scheme, no host - means the map keeps finding its tiles after a future

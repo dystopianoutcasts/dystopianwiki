@@ -1,4 +1,4 @@
-import { TOGGLE_KEYS } from '../state/layerPrefs'
+import { availableToggleKeys } from '../state/features'
 import type { LayerKey, LayerPrefs, ToggleKey } from '../state/layerPrefs'
 
 /** The toggle names, shared with the map key (T67) so both read the same. */
@@ -31,7 +31,8 @@ export function LayerToggles({ prefs, onChange, notes }: {
   return (
     <fieldset className="panel layers">
       <legend>Map layers</legend>
-      {TOGGLE_KEYS.map((key) => (
+      {/* A layer whose feature flag is off (config.ts) is not offered at all (state/features.ts). */}
+      {availableToggleKeys().map((key) => (
         <div key={key} className="layer-row">
           <label>
             <input id={toggleInputId(key)} type="checkbox" checked={prefs[key]} onChange={(e) => onChange(key, e.target.checked)} />

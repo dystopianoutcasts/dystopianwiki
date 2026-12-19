@@ -89,8 +89,8 @@ describe('T34: vehicles are public (type and position); only an admin also gets 
   it('vehicles are enabled by the layer toggle alone, with no sign-in gate', () => {
     const call = useAuroraData.match(/const vehicles = useLiveDataset\(\{[\s\S]*?\}\)/)?.[0] ?? ''
     // T72: also on while the signed-in viewer watches for a car (watching is empty when signed out),
-    // still with no sign-in gate of its own.
-    expect(call).toMatch(/enabled: prefs\.vehicles \|\| watching\.size > 0,/)
+    // still with no sign-in gate of its own. 2026-12-19: all of it behind VEHICLES_FEATURE_ENABLED.
+    expect(call).toMatch(/enabled: VEHICLES_FEATURE_ENABLED && \(prefs\.vehicles \|\| watching\.size > 0\),/)
     expect(call).not.toMatch(/user/)
   })
 
@@ -112,8 +112,9 @@ describe('T34: vehicles are public (type and position); only an admin also gets 
 
 describe('A-Life NPCs (migration 029): polling and role', () => {
   it('groups poll on the live interval, outposts on the slow one, each gated by its own toggle', () => {
-    expect(useAuroraData).toMatch(/useDataset\(prefs\.npcGroups, \(\) => fetchNpcGroups\(client, serverId, isAdmin\), LIVE_POLL_MS\)/)
-    expect(useAuroraData).toMatch(/useDataset\(prefs\.npcOutposts, \(\) => fetchNpcOutposts\(client, serverId, isAdmin\), SLOW_POLL_MS\)/)
+    // 2026-12-19: and both behind NPCS_FEATURE_ENABLED.
+    expect(useAuroraData).toMatch(/useDataset\(NPCS_FEATURE_ENABLED && prefs\.npcGroups, \(\) => fetchNpcGroups\(client, serverId, isAdmin\), LIVE_POLL_MS\)/)
+    expect(useAuroraData).toMatch(/useDataset\(NPCS_FEATURE_ENABLED && prefs\.npcOutposts, \(\) => fetchNpcOutposts\(client, serverId, isAdmin\), SLOW_POLL_MS\)/)
   })
 
   it('both are refetched when the viewer signs in or out, or becomes an admin', () => {
