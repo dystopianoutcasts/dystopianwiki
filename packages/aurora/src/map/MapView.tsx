@@ -43,6 +43,8 @@ import type {
   WorldMapFeatures,
   ZoneFeature,
 } from '../layers/transform'
+import { groundFillRects, panBounds } from './generatedGround'
+import { GENERATED_GROUND_PANE, GENERATED_GROUND_PANE_Z_INDEX } from './panes'
 import { DEATH_PANE, DEATH_PANE_Z_INDEX, MAP_KEY_PANE, MAP_KEY_PANE_Z_INDEX, NPC_PANE, NPC_PANE_Z_INDEX, PLAYERS_PANE, PLAYERS_PANE_Z_INDEX, PLAYER_NAMES_PANE, PLAYER_NAMES_PANE_Z_INDEX, WATCHED_PANE, WATCHED_PANE_Z_INDEX } from './panes'
 
 // T41: re-exported so a consumer of this module sees them here, next to the map that
@@ -186,7 +188,9 @@ export function MapView(props: Props) {
       minZoom: MIN_ZOOM,
       maxZoom: cfg.maxLevel + 2,
       zoomSnap: 0.5,
-      maxBounds: worldBounds(cfg),
+      // The world plus half its size each side (generatedGround.ts panBounds): with the world
+      // itself as the limit, a zoom showing the whole width could not be dragged sideways.
+      maxBounds: panBounds(cfg),
       maxBoundsViscosity: 0.8,
       attributionControl: false,
     })
@@ -207,6 +211,20 @@ export function MapView(props: Props) {
     const keyHost = L.DomUtil.create('div', 'map-overlay-host', keyPane)
     L.DomEvent.disableClickPropagation(keyHost)
     L.DomEvent.disableScrollPropagation(keyHost)
+    // The ground the game generates where no map file has tiles (sea, deep woods), under the
+    // tiles so only the empty squares show it (./generatedGround.ts).
+    map.createPane(GENERATED_GROUND_PANE).style.zIndex = String(GENERATED_GROUND_PANE_Z_INDEX)
+    const groundRenderer = L.svg({ pane: GENERATED_GROUND_PANE })
+    for (const band of groundFillRects(cfg)) {
+      L.rectangle(band.bounds, {
+        pane: GENERATED_GROUND_PANE,
+        renderer: groundRenderer,
+        stroke: false,
+        fillColor: band.color,
+        fillOpacity: 1,
+        interactive: false,
+      }).addTo(map)
+    }
     // sizedTileLayer (./sizedTileLayer.ts): every tile drawn at its own size, so the
     // pyramid's cut edge tiles are not stretched. The pyramid is sparse, so a 404 is normal.
     sizedTileLayer((coords) => tileUrl(cfg, cfg.layers.ground, coords.z, coords.x, coords.y, tilesBase), {

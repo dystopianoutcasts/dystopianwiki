@@ -39,3 +39,8 @@ export const WATCHED_PANE_Z_INDEX = 630
  * key stays put on screen beside the zoom buttons. */
 export const MAP_KEY_PANE = 'aurora-map-key'
 export const MAP_KEY_PANE_Z_INDEX = 690
+
+/** The ground the game generates where no map file has tiles (./generatedGround.ts): under
+ *  Leaflet's tile pane (200), so every rendered tile covers it and only empty squares show it. */
+export const GENERATED_GROUND_PANE = 'aurora-generated-ground'
+export const GENERATED_GROUND_PANE_Z_INDEX = 150
