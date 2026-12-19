@@ -1,5 +1,6 @@
 /** Pure helpers for the "Aurora world" admin panel and the home page's world line (T49). Tests: worldsPanel.test.ts. */
 import type { DetectedBy, Leftovers, PendingWorld, World } from './worldsApi'
+import { FEATURES, type FeatureFlags } from '../config/features'
 
 export const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -65,13 +66,22 @@ function labelOf(key: string): string {
   return COUNT_LABELS[key] ?? key.replace(/_/g, ' ')
 }
 
-/** "Left over from older worlds: ...", only non-zero counts; "Nothing left over" when all are zero. */
-export function leftoversText(l: Leftovers): string {
+/** A count key that is a vehicle or an NPC stat (config/features.ts): `vehicles`, `cars`, `vehicle_*`; `npcs`, `npc_*`, `*outposts`. */
+const isVehicleKey = (key: string): boolean => /^(vehicles?|cars?)$|vehicle/.test(key)
+const isNpcKey = (key: string): boolean => /npc|outpost/.test(key)
+
+/** "Left over from older worlds: ...", only non-zero counts; "Nothing left over" when all are zero.
+ *  Car and NPC counts show only while their feature flag is on (off since 2026-12-19). */
+export function leftoversText(l: Leftovers, flags: FeatureFlags = FEATURES): string {
   const parts: string[] = []
-  if (l.vehicleClaimsStale > 0) {
+  if (flags.vehicles && l.vehicleClaimsStale > 0) {
     parts.push(`${l.vehicleClaimsStale} car ${l.vehicleClaimsStale === 1 ? 'claim' : 'claims'} still in the claim file`)
   }
-  for (const c of l.counts) parts.push(`${c.count} ${labelOf(c.key)}`)
+  for (const c of l.counts) {
+    if (!flags.vehicles && isVehicleKey(c.key)) continue
+    if (!flags.npcs && isNpcKey(c.key)) continue
+    parts.push(`${c.count} ${labelOf(c.key)}`)
+  }
   if (parts.length === 0) return 'Nothing left over'
   return `Left over from older worlds: ${parts.join(', ')} (hidden from the map; pruned after 30 days)`
 }

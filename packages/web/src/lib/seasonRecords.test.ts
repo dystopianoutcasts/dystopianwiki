@@ -135,7 +135,7 @@ test('formatWhen and formatDate: local date and 12-hour time', () => {
 })
 
 test('cards: a full fixture, sixteen cards, the "most" records first and the one-time firsts last', () => {
-  const cards = awardCards(parseSeasonRecords(FULL))
+  const cards = awardCards(parseSeasonRecords(FULL), { vehicles: true })
   assert.deepEqual(
     cards.map((c) => c.title),
     [
@@ -184,7 +184,7 @@ test('cards: a full fixture, sixteen cards, the "most" records first and the one
 })
 
 test('cards: the six Ledger cards sit with the "most" cards, before the two firsts, never after', () => {
-  const keys = awardCards(null).map((c) => c.key)
+  const keys = awardCards(null, { vehicles: true }).map((c) => c.key)
   assert.deepEqual(keys.slice(-2), ['first-kill', 'first-death'])
   assert.deepEqual(keys.slice(8, 14), [
     'most-distance-driven',
@@ -206,10 +206,20 @@ test('cards: a saved season without Ledger data keeps its ten cards; with Ledger
   const cards = awardCards(season1, { archive: true })
   assert.equal(cards.length, 10)
   assert.ok(!cards.some((c) => c.key === 'most-fish-caught'))
-  assert.equal(awardCards(parseSeasonRecords(FULL), { archive: true }).length, 16)
+  assert.equal(awardCards(parseSeasonRecords(FULL), { archive: true, vehicles: true }).length, 16)
   // The live page and the teaser always show sixteen, empty or not.
-  assert.equal(awardCards(season1).length, 16)
-  assert.equal(awardCards(null).length, 16)
+  assert.equal(awardCards(season1, { vehicles: true }).length, 16)
+  assert.equal(awardCards(null, { vehicles: true }).length, 16)
+})
+
+// 2026-12-19: vehicle stats are behind VEHICLES_FEATURE_ENABLED (config/features.ts), off for now.
+test('vehicles off (the default): no "Most distance driven" card; the other fifteen keep their order', () => {
+  const on = awardCards(parseSeasonRecords(FULL), { vehicles: true }).map((c) => c.key)
+  const off = awardCards(parseSeasonRecords(FULL)).map((c) => c.key)
+  assert.equal(off.includes('most-distance-driven'), false)
+  assert.deepEqual(off, on.filter((k) => k !== 'most-distance-driven'))
+  assert.equal(awardCards(null).length, 15)
+  assert.equal(awardCards(null, { vehicles: false }).some((c) => c.key === 'most-distance-driven'), false)
 })
 
 test('parse: the Ledger keys, and a broken one is dropped alone', () => {
@@ -259,7 +269,7 @@ test('the town list is one constant of 13 and matches the mod file, the SQL and 
 
 test('cards: an empty fixture and a missing answer give sixteen "No one yet" cards', () => {
   for (const r of [parseSeasonRecords(EMPTY), null]) {
-    const cards = awardCards(r)
+    const cards = awardCards(r, { vehicles: true })
     assert.equal(cards.length, 16)
     for (const c of cards) {
       assert.equal(c.holder, NO_ONE)

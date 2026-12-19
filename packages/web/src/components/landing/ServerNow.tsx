@@ -22,6 +22,7 @@ import '../../styles/components/server-now.css';
 import { WhoIsOnNow } from './WhoIsOnNow';
 import { CrackedLens } from './BooneDetails';
 import { CockpitHud } from './HeroBoone';
+import { VEHICLES_FEATURE_ENABLED } from '../../config/features';
 
 // "The world right now": live counters from aurora.home_summary() (027), who is on,
 // then the server map as a full-width banner with a dot and name for each player
@@ -319,7 +320,8 @@ export function ServerNow() {
         <ul className="home-counters" aria-label="Server right now">
           <Counter value={summary?.onlineNow} label="survivors online" />
           <Counter value={summary?.safehouses} label="safehouses claimed" />
-          <Counter value={summary?.vehicles} label="vehicles on the map" />
+          {/* Vehicle stats are behind VEHICLES_FEATURE_ENABLED (config/features.ts), off since 2026-12-19. */}
+          {VEHICLES_FEATURE_ENABLED ? <Counter value={summary?.vehicles} label="vehicles on the map" /> : null}
           <Counter value={summary?.zombiesKilledToday} label="zombies killed today" />
           <Counter value={summary?.playersKilledToday} label="survivors lost today" />
         </ul>

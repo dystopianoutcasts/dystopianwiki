@@ -10,6 +10,7 @@
  */
 import { formatHoursSurvived } from './homeSummary'
 import { isMissingFunction, type RpcCall } from './homeSummaryRpc'
+import { VEHICLES_FEATURE_ENABLED } from '../config/features'
 
 /** The function name and its one argument: auroraClient.rpc('season_records', { p_server }). */
 export const SEASON_RECORDS_FN = 'season_records'
@@ -317,6 +318,8 @@ function empty(key: string, title: string): AwardCard {
 export interface AwardOptions {
   /** A saved season's copy: the Ledger cards are left out when the copy has no Ledger data (Season 1). */
   archive?: boolean
+  /** Whether vehicle stats show ("Most distance driven"); defaults to config/features.ts (off since 2026-12-19). */
+  vehicles?: boolean
 }
 
 /** The sixteen awards, the "most" records first and the one-time firsts last (owner, 2026-12-15):
@@ -342,10 +345,16 @@ export function awardCards(r: SeasonRecords | null, opts: AwardOptions = {}): Aw
   const ff = r?.mostForagingFinds ?? null
   const tp = r?.mostTimePlayed ?? null
   const ih = r?.mostInjuriesHealed ?? null
+  // VEHICLES_FEATURE_ENABLED (config/features.ts): off, the distance-driven card is left out.
+  const showVehicles = opts.vehicles ?? VEHICLES_FEATURE_ENABLED
   const ledger: AwardCard[] = [
-    dd
-      ? { key: 'most-distance-driven', title: 'Most distance driven', holder: dd.name, value: formatMiles(dd.meters), detail: '', mapHref: null }
-      : empty('most-distance-driven', 'Most distance driven'),
+    ...(showVehicles
+      ? [
+          dd
+            ? { key: 'most-distance-driven', title: 'Most distance driven', holder: dd.name, value: formatMiles(dd.meters), detail: '', mapHref: null }
+            : empty('most-distance-driven', 'Most distance driven'),
+        ]
+      : []),
     fc
       ? { key: 'most-fish-caught', title: 'Most fish caught', holder: fc.name, value: plural(fc.count, 'fish', 'fish'), detail: '', mapHref: null }
       : empty('most-fish-caught', 'Most fish caught'),

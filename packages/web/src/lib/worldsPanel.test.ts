@@ -30,9 +30,24 @@ test('the status line names who detected the world', () => {
 
 test('the leftovers line lists non-zero counts only', () => {
   assert.equal(leftoversText({ counts: [], vehicleClaimsStale: 0, pending: null }), 'Nothing left over')
-  const t = leftoversText({ counts: [{ key: 'vehicles', count: 5 }, { key: 'safehouses', count: 1 }], vehicleClaimsStale: 3, pending: null })
+  const t = leftoversText({ counts: [{ key: 'vehicles', count: 5 }, { key: 'safehouses', count: 1 }], vehicleClaimsStale: 3, pending: null }, { vehicles: true, npcs: true })
   assert.match(t, /3 car claims still in the claim file, 5 cars, 1 safehouses/)
   assert.doesNotMatch(t, /\b0 /)
+})
+
+// 2026-12-19: car and NPC counts are behind the feature flags (config/features.ts), off for now.
+test('the leftovers line: flags off (the default) drops car claims, car and NPC counts; flags on shows them', () => {
+  const l = {
+    counts: [{ key: 'vehicles', count: 5 }, { key: 'npcs', count: 2 }, { key: 'npc_outposts', count: 4 }, { key: 'safehouses', count: 1 }],
+    vehicleClaimsStale: 3,
+    pending: null,
+  }
+  const off = leftoversText(l)
+  assert.doesNotMatch(off, /car|NPC|npc|outpost/)
+  assert.match(off, /1 safehouses/)
+  assert.match(leftoversText(l, { vehicles: true, npcs: true }), /3 car claims still in the claim file, 5 cars, 2 NPCs, 4 npc outposts, 1 safehouses/)
+  assert.match(leftoversText(l, { vehicles: true, npcs: false }), /5 cars, 1 safehouses/)
+  assert.equal(leftoversText({ counts: [{ key: 'cars', count: 9 }], vehicleClaimsStale: 2, pending: null }), 'Nothing left over')
 })
 
 test('the pending notice carries the date and the age', () => {
