@@ -5,7 +5,19 @@ import { counterText, TBD } from '../../lib/homeSummary';
 import { dayCaption, viewerTimeZone } from '../../lib/homeSummaryRpc';
 import { chooseNameMode, loadNameMode, NAME_MODE_STORAGE_KEY, shownName, type NameMode } from '../../lib/nameMode';
 import type { MapDot } from '../../lib/serverNowDots';
-import { centerAt, fitScale, imageSize, scrollAt, truncateName, worldToPixel, type MapScale, type WorldPoint } from '../../utils/mapView';
+import {
+  centerAt,
+  fitScale,
+  imageSize,
+  overlayTiles,
+  readOverlays,
+  scrollAt,
+  truncateName,
+  worldToPixel,
+  type MapOverlay,
+  type MapScale,
+  type WorldPoint,
+} from '../../utils/mapView';
 import '../../styles/components/server-now.css';
 import { WhoIsOnNow } from './WhoIsOnNow';
 import { CrackedLens } from './BooneDetails';
@@ -49,6 +61,30 @@ function tracks(count: number, total: number): string {
 // A map tile that fails to load is asked for again this many times, after these waits.
 const TILE_RETRIES = 2;
 const TILE_RETRY_DELAYS_MS = [2000, 6000];
+
+// The pyramid is sparse: tiles with no populated cells do not exist, and those are
+// hidden. But a tile that does exist can fail once (a dropped request, a deploy in
+// flight): hiding it at the first error left a tile-sized black hole beside Muldraugh on
+// 2026-12-01 although every tile was served. So a tile is asked for twice more, 2 s and
+// 6 s later, before it is hidden.
+function retryTile(e: React.SyntheticEvent<HTMLImageElement>) {
+  const img = e.currentTarget;
+  const tries = Number(img.dataset.retries ?? '0');
+  if (tries >= TILE_RETRIES) {
+    img.style.visibility = 'hidden';
+    return;
+  }
+  img.dataset.retries = String(tries + 1);
+  const base = img.src.split('?')[0];
+  window.setTimeout(() => {
+    if (img.isConnected) img.src = `${base}?retry=${tries + 1}`;
+  }, TILE_RETRY_DELAYS_MS[tries]);
+}
+
+// The mod maps on Main (West Point, Raccoon City, the island, the coast water and woods...)
+// are separate pyramids over the base (map/tiles.json overlays, the live map draws the same
+// ones). Before 2026-12-19 this banner drew only the base, OutcastKentucky.
+const TILES_JSON_URL = '/map/tiles.json';
 
 function tilesFor(zoom: number) {
   const { width, height } = imageSize(zoom);
@@ -95,6 +131,24 @@ export function ServerNow() {
   const [scale, setScale] = useState<MapScale>(() => fitScale(1100));
   const [nameMode, setNameMode] = useState<NameMode>(() => loadNameMode());
   const changeNameMode = useCallback((mode: NameMode) => chooseNameMode(mode, setNameMode), []);
+  const [overlays, setOverlays] = useState<MapOverlay[]>([]);
+
+  // The mod-map overlays, read once from the live map's own tiles.json. If it cannot be
+  // read the banner still shows the base map.
+  useEffect(() => {
+    let alive = true;
+    fetch(TILES_JSON_URL)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`tiles.json HTTP ${r.status}`))))
+      .then((json: unknown) => {
+        if (alive) setOverlays(readOverlays(json));
+      })
+      .catch((err: unknown) => {
+        console.warn('[ServerNow] mod-map overlays not shown:', err);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // The live map in another tab changed the choice: follow it here too.
   useEffect(() => {
@@ -321,28 +375,37 @@ export function ServerNow() {
                   loading="lazy"
                   decoding="async"
                   draggable={false}
-                  onError={(e) => {
-                    // The pyramid is sparse: tiles with no populated cells do not exist, and
-                    // those are hidden. But a tile that does exist can fail once (a dropped
-                    // request, a deploy in flight): hiding it at the first error left a
-                    // tile-sized black hole beside Muldraugh on 2026-12-01 although every tile
-                    // was served. So a tile is asked for twice more, 2 s and 6 s later, before
-                    // it is hidden.
-                    const img = e.currentTarget;
-                    const tries = Number(img.dataset.retries ?? '0');
-                    if (tries >= TILE_RETRIES) {
-                      img.style.visibility = 'hidden';
-                      return;
-                    }
-                    img.dataset.retries = String(tries + 1);
-                    const base = img.src.split('?')[0];
-                    window.setTimeout(() => {
-                      if (img.isConnected) img.src = `${base}?retry=${tries + 1}`;
-                    }, TILE_RETRY_DELAYS_MS[tries]);
-                  }}
+                  onError={retryTile}
                 />
               ))}
             </div>
+
+            {/* Mod maps over the base, in Map= order with the first entry on top (drawn last). */}
+            {[...overlays].reverse().map((overlay) => (
+              <div
+                key={overlay.id}
+                className="server-now__map server-now__map--overlay"
+                aria-hidden="true"
+                style={{
+                  gridTemplateColumns: tracks(grid.cols, grid.width),
+                  gridTemplateRows: tracks(grid.rows, grid.height),
+                }}
+              >
+                {overlayTiles(overlay.cellRects, scale.tileZoom).map((tile) => (
+                  <img
+                    key={`${scale.tileZoom}_${tile.x}_${tile.y}`}
+                    className="server-now__map-tile"
+                    src={`/map/tiles/mod_maps/${overlay.id}/base_top/layer0_files/${scale.tileZoom}/${tile.x}_${tile.y}.webp`}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    style={{ gridColumn: tile.x + 1, gridRow: tile.y + 1 }}
+                    onError={retryTile}
+                  />
+                ))}
+              </div>
+            ))}
 
             {/* Last child, above the tile grid: players are always the top layer. */}
             <ul className="server-now__players" aria-label="Players online">

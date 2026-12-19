@@ -133,3 +133,74 @@ export function centerOf(scroll: PixelPoint, viewportSize: ViewportSize, zoom: n
 export function truncateName(name: string): string {
   return name.length > 24 ? `${name.slice(0, 24).trimEnd()}…` : name
 }
+
+/** Squares in one map cell (map/tiles.json cellSize). */
+export const CELL_SQUARES = 256
+/** Pixels on a side of one tile (map/tiles.json tileSize). */
+export const TILE_PIXELS = 256
+
+/** A rectangle of cells, as map/tiles.json writes it: [first cell x, first cell y, width, height]. */
+export type CellRect = readonly [number, number, number, number]
+
+/** One mod map drawn over the base picture (an entry of map/tiles.json overlays). */
+export interface MapOverlay {
+  id: string
+  cellRects: readonly CellRect[]
+}
+
+/** Overlay ids are slugs (scripts/tiles mapId); anything else is not used in a tile path. */
+const OVERLAY_ID = /^[a-z0-9][a-z0-9_-]*$/
+
+/**
+ * The overlays of a parsed map/tiles.json, in its order (Map= order, first entry on top),
+ * keeping only entries with a slug id and well-formed cell rectangles.
+ */
+export function readOverlays(tilesJson: unknown): MapOverlay[] {
+  const list = (tilesJson as { overlays?: unknown } | null)?.overlays
+  if (!Array.isArray(list)) return []
+  const out: MapOverlay[] = []
+  for (const entry of list) {
+    const id = (entry as { id?: unknown })?.id
+    const rects = (entry as { cellRects?: unknown })?.cellRects
+    if (typeof id !== 'string' || !OVERLAY_ID.test(id) || !Array.isArray(rects)) continue
+    const cellRects = rects.filter(
+      (r): r is CellRect => Array.isArray(r) && r.length === 4 && r.every((n) => Number.isFinite(n)) && r[2] > 0 && r[3] > 0,
+    )
+    if (cellRects.length > 0) out.push({ id, cellRects })
+  }
+  return out
+}
+
+/**
+ * The tiles of one zoom level that an overlay's cells touch, inside the base picture's
+ * grid. The mod-map pyramids share the base grid (scripts/tiles/render.ps1 refuses a
+ * mismatch) and are sparse, so asking only for these tiles avoids a request per grid
+ * square per overlay, nearly all of them missing.
+ */
+export function overlayTiles(cellRects: readonly CellRect[], zoom: number): { x: number; y: number }[] {
+  const spp = squaresPerPixel(zoom)
+  const { width, height } = imageSize(zoom)
+  const cols = Math.ceil(width / TILE_PIXELS)
+  const rows = Math.ceil(height / TILE_PIXELS)
+  const seen = new Set<string>()
+  const tiles: { x: number; y: number }[] = []
+  for (const [cx, cy, cw, ch] of cellRects) {
+    const left = (cx * CELL_SQUARES - WORLD_ORIGIN_X) / spp
+    const top = (cy * CELL_SQUARES - WORLD_ORIGIN_Y) / spp
+    const right = ((cx + cw) * CELL_SQUARES - WORLD_ORIGIN_X) / spp
+    const bottom = ((cy + ch) * CELL_SQUARES - WORLD_ORIGIN_Y) / spp
+    const x0 = Math.max(0, Math.floor(left / TILE_PIXELS))
+    const y0 = Math.max(0, Math.floor(top / TILE_PIXELS))
+    const x1 = Math.min(cols - 1, Math.ceil(right / TILE_PIXELS) - 1)
+    const y1 = Math.min(rows - 1, Math.ceil(bottom / TILE_PIXELS) - 1)
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const key = `${x}_${y}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        tiles.push({ x, y })
+      }
+    }
+  }
+  return tiles
+}
