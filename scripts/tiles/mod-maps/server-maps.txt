@@ -61,3 +61,17 @@ prince-edward-island:
     steam_id: '3858265235'
     map_name: 'Prince Edward Island'
     map_path: 'R:/Games/Steam/steamapps/workshop/content/108600/3858265235/mods/Lost Province/common/media/maps/Prince Edward Island'
+
+outcast-coast:
+    display_name: 'Outcast Coast'
+    mod_name: 'Lost Province'
+    steam_id: '3858265235'
+    map_name: 'Outcast Coast'
+    map_path: 'R:/Games/Steam/steamapps/workshop/content/108600/3858265235/mods/Lost Province/common/media/maps/Outcast Coast'
+
+outcast-coast-2:
+    display_name: 'Outcast Coast 2'
+    mod_name: 'Lost Province'
+    steam_id: '3858265235'
+    map_name: 'Outcast Coast 2'
+    map_path: 'R:/Games/Steam/steamapps/workshop/content/108600/3858265235/mods/Lost Province/common/media/maps/Outcast Coast 2'

@@ -6,6 +6,7 @@ import {
   classifyForest,
   classifyMain,
   parseWorldmap,
+  parseWorldmapBin,
   simplifyRing,
   mergeWorldmapRaw,
   readMapFolderWorldmapMain,
@@ -311,6 +312,71 @@ describe('mergeWorldmapRaw (T45 Part EXTRACT: real map folders on disk, first in
     const dir = mkdtempSync(join(tmpdir(), 'aurora-t45-worldmap-'))
     try {
       expect(readMapFolderForest(dir)).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+// 2026-12-18: the .xml.bin is what the game reads (256-square cells); Main's moved world kept it
+// right while some .xml copies drifted, so a map folder's .bin wins over its .xml.
+type BinFeature = { type: number; rings: [number, number][][]; props: [number, number][] }
+function worldmapBin(table: string[], cells: ({ x: number; y: number; features: BinFeature[] } | null)[], version = 2): Buffer {
+  const parts: Buffer[] = []
+  const int = (v: number) => { const b = Buffer.alloc(4); b.writeInt32LE(v); parts.push(b) }
+  const short = (v: number) => { const b = Buffer.alloc(2); b.writeInt16LE(v); parts.push(b) }
+  const ushort = (v: number) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); parts.push(b) }
+  const byte = (v: number) => parts.push(Buffer.from([v]))
+  parts.push(Buffer.from('IGMB', 'latin1'))
+  int(version); int(256); int(cells.length); int(1)
+  int(table.length)
+  for (const s of table) { const b = Buffer.from(s, 'utf8'); ushort(b.length); parts.push(b) }
+  for (const cell of cells) {
+    if (cell === null) { int(-1); continue }
+    int(cell.x); int(cell.y); int(cell.features.length)
+    for (const f of cell.features) {
+      ushort(f.type); byte(f.rings.length)
+      for (const ring of f.rings) { ushort(ring.length); for (const [x, y] of ring) { short(x); short(y) } }
+      byte(f.props.length)
+      for (const [a, b] of f.props) { ushort(a); ushort(b) }
+    }
+  }
+  return Buffer.concat(parts)
+}
+
+const BIN_TABLE = ['Polygon', 'highway', 'primary', 'natural', 'forest']
+const BIN_CELLS = [
+  null,
+  { x: 110, y: 109, features: [
+    { type: 0, rings: [[[85, 0], [99, 0], [99, 255], [85, 255]], [[90, 10], [91, 10], [91, 11]]], props: [[1, 2]] as [number, number][] },
+  ] },
+]
+
+describe('worldmap .xml.bin (what the game reads)', () => {
+  it('reads absolute squares at 256 per cell, the outer ring only, and the properties', () => {
+    const [f, ...rest] = parseWorldmapBin(worldmapBin(BIN_TABLE, BIN_CELLS))
+    expect(rest).toEqual([])
+    expect(f.geometryType).toBe('Polygon')
+    expect(f.points).toEqual([[110 * 256 + 85, 109 * 256], [110 * 256 + 99, 109 * 256], [110 * 256 + 99, 109 * 256 + 255], [110 * 256 + 85, 109 * 256 + 255]])
+    expect(f.properties).toEqual({ highway: 'primary' })
+  })
+
+  it('refuses a file that is not version 2', () => {
+    expect(() => parseWorldmapBin(worldmapBin(BIN_TABLE, BIN_CELLS, 1))).toThrow(/version 1/)
+  })
+
+  it('a map folder with both copies is read from its .bin, not its .xml', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aurora-worldmap-bin-'))
+    try {
+      writeFileSync(join(dir, 'worldmap.xml'), MAIN_FIXTURE)
+      writeFileSync(join(dir, 'worldmap.xml.bin'), worldmapBin(BIN_TABLE, BIN_CELLS))
+      const features = readMapFolderWorldmapMain(dir)
+      expect(features).toHaveLength(1)
+      expect(features[0].points[0]).toEqual([110 * 256 + 85, 109 * 256])
+      writeFileSync(join(dir, 'worldmap-forest.xml.bin'), worldmapBin(BIN_TABLE, [
+        { x: 1, y: 2, features: [{ type: 0, rings: [[[0, 0], [10, 0], [10, 10]]], props: [[3, 4]] }] },
+      ]))
+      expect(readMapFolderForest(dir)[0].points[0]).toEqual([256, 512])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

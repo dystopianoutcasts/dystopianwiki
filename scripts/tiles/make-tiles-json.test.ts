@@ -251,3 +251,28 @@ describe('T50: overlay mapName from server-maps.txt', () => {
     expect('mapName' in generateTilesJson(baseTop, { order: ['raven-creek-b42'] }).overlays![0]).toBe(false)
   })
 })
+
+// 2026-12-18: Main's world moved +75 cells, so the render no longer starts at square 0,0.
+// pzmap2dzi writes the top view's x0/y0 as the negated pixel offset (pzdzi.py:1035-1036).
+describe('generateTilesJson: originSquare is the first square, not the raw x0/y0', () => {
+  it('vanilla (x0 0, y0 0) is square 0,0', () => {
+    const root = makeRoot()
+    const baseTop = join(root, 'html', 'map_data', 'base_top')
+    writeBaseTop(baseTop, BASE_MAP_INFO, NO_MOD_SOURCES)
+    expect(generateTilesJson(baseTop).originSquare).toEqual({ x: 0, y: 0 })
+  })
+
+  it('a world starting at cell 72,40 (x0 -18432, y0 -10240) starts at square 18432,10240', () => {
+    const root = makeRoot()
+    const baseTop = join(root, 'html', 'map_data', 'base_top')
+    writeBaseTop(baseTop, { ...BASE_MAP_INFO, x0: -18432, y0: -10240 }, NO_MOD_SOURCES)
+    expect(generateTilesJson(baseTop).originSquare).toEqual({ x: 18432, y: 10240 })
+  })
+
+  it('two pixels per square halves the offset back into squares', () => {
+    const root = makeRoot()
+    const baseTop = join(root, 'html', 'map_data', 'base_top')
+    writeBaseTop(baseTop, { ...BASE_MAP_INFO, w: 1024, h: 1024, sqr: 2, x0: -36864, y0: -20480 }, NO_MOD_SOURCES)
+    expect(generateTilesJson(baseTop).originSquare).toEqual({ x: 18432, y: 10240 })
+  })
+})

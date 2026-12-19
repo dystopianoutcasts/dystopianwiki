@@ -47,9 +47,10 @@ import { LINK_FEATURE_ENABLED } from '../config'
 import { playersNote } from './playersNote'
 import { SEARCH_STREET_ZOOM, SEARCH_PLAYER_ZOOM } from '../map/MapView'
 
-// Rosewood (public/data/areas.json: x 8350, y 11750) at zoom 15, one pixel per square:
+// Rosewood (public/data/areas.json: x 27550, y 30950) at zoom 15, one pixel per square:
 // the owner's opening view (T39). A position in the link (?x=&y=&zoom=) still wins.
-const DEFAULT_VIEW: View = { x: 8350, y: 11750, zoom: 15 }
+// Main's world moved +19,200 squares on 2026-12-18 (OutcastKentucky); was 8350, 11750.
+const DEFAULT_VIEW: View = { x: 27550, y: 30950, zoom: 15 }
 
 function useStreets(): { streets: StreetRaw[]; error: string | null } {
   const [streets, setStreets] = useState<StreetRaw[]>([])

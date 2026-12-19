@@ -6,40 +6,40 @@
   "format": "webp",
   "cellSize": 256,
   "originSquare": {
-    "x": 0,
-    "y": 0
+    "x": 18432,
+    "y": 10240
   },
   "squaresPerPixelAtMax": 1,
   "world": {
     "pixels": {
-      "w": 19968,
-      "h": 16128
+      "w": 20736,
+      "h": 25088
     },
     "cells": {
-      "w": 78,
-      "h": 63
+      "w": 81,
+      "h": 98
     },
     "squares": {
-      "w": 19968,
-      "h": 16128
+      "w": 20736,
+      "h": 25088
     }
   },
   "cellRects": [
     [
-      0,
-      18,
+      75,
+      93,
       45,
       45
     ],
     [
-      45,
-      3,
+      120,
+      78,
       13,
       60
     ],
     [
-      58,
-      0,
+      133,
+      75,
       20,
       63
     ]
@@ -58,10 +58,10 @@
     "tool": "pzmap2dzi",
     "version": "1.1.17",
     "commit": "5025122c1a6de655122d79ef84dfcb40a632ea68",
-    "renderedAt": "2026-12-18",
-    "renderSeconds": 2120
+    "renderedAt": "2026-12-19",
+    "renderSeconds": 75
   },
-  "_mapModsNote": "Rendered WITH map mods: sources.json names a mod source for at least one of the 4065 populated cells, or 8 overlay(s) are published.",
+  "_mapModsNote": "Rendered WITH map mods: sources.json names a mod source for at least one of the 4065 populated cells, or 10 overlay(s) are published.",
   "overlays": [
     {
       "id": "west-point-expansion_b42",
@@ -69,8 +69,8 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/west-point-expansion_b42/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          46,
-          25,
+          121,
+          100,
           6,
           5
         ]
@@ -83,32 +83,32 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/taylorsville/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          35,
-          26,
+          110,
+          101,
           1,
           2
         ],
         [
-          36,
-          25,
+          111,
+          100,
           1,
           3
         ],
         [
-          37,
-          24,
+          112,
+          99,
           2,
           6
         ],
         [
-          39,
-          25,
+          114,
+          100,
           1,
           5
         ],
         [
-          40,
-          25,
+          115,
+          100,
           1,
           3
         ]
@@ -121,8 +121,8 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/havenfall/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          16,
-          33,
+          91,
+          108,
           4,
           4
         ]
@@ -135,8 +135,8 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/st-john-s-dairy-farm/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          14,
-          28,
+          89,
+          103,
           3,
           2
         ]
@@ -149,8 +149,8 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/dawntown/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          11,
-          31,
+          86,
+          106,
           2,
           2
         ]
@@ -163,14 +163,14 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/raccooncity/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          5,
-          14,
+          80,
+          89,
           1,
           8
         ],
         [
-          6,
-          14,
+          81,
+          89,
           2,
           4
         ]
@@ -183,8 +183,8 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/atlas-underground-complex/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          38,
-          44,
+          113,
+          119,
           4,
           5
         ]
@@ -197,25 +197,185 @@
       "tileUrlTemplate": "{baseUrl}/mod_maps/prince-edward-island/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
       "cellRects": [
         [
-          8,
-          0,
+          83,
+          43,
           41,
-          3
+          35
         ],
         [
-          49,
-          0,
+          124,
+          43,
           1,
-          4
+          36
         ],
         [
-          50,
-          0,
+          125,
+          43,
           8,
-          3
+          35
+        ],
+        [
+          133,
+          43,
+          15,
+          32
         ]
       ],
       "mapName": "Prince Edward Island"
+    },
+    {
+      "id": "outcast-coast",
+      "title": "outcast-coast",
+      "tileUrlTemplate": "{baseUrl}/mod_maps/outcast-coast/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
+      "cellRects": [
+        [
+          78,
+          93,
+          45,
+          1
+        ],
+        [
+          80,
+          95,
+          16,
+          1
+        ],
+        [
+          105,
+          95,
+          18,
+          1
+        ],
+        [
+          105,
+          97,
+          18,
+          1
+        ],
+        [
+          105,
+          99,
+          7,
+          1
+        ],
+        [
+          105,
+          101,
+          5,
+          1
+        ],
+        [
+          107,
+          103,
+          4,
+          1
+        ],
+        [
+          114,
+          99,
+          9,
+          1
+        ],
+        [
+          120,
+          89,
+          2,
+          1
+        ],
+        [
+          120,
+          91,
+          3,
+          1
+        ],
+        [
+          133,
+          75,
+          6,
+          4
+        ],
+        [
+          139,
+          75,
+          6,
+          3
+        ],
+        [
+          145,
+          75,
+          2,
+          2
+        ],
+        [
+          147,
+          75,
+          5,
+          1
+        ]
+      ],
+      "mapName": "Outcast Coast"
+    },
+    {
+      "id": "outcast-coast-2",
+      "title": "outcast-coast-2",
+      "tileUrlTemplate": "{baseUrl}/mod_maps/outcast-coast-2/base_top/layer{layer}_files/{z}/{x}_{y}.webp",
+      "cellRects": [
+        [
+          78,
+          94,
+          45,
+          1
+        ],
+        [
+          81,
+          96,
+          11,
+          1
+        ],
+        [
+          105,
+          96,
+          18,
+          1
+        ],
+        [
+          105,
+          98,
+          18,
+          1
+        ],
+        [
+          105,
+          100,
+          6,
+          1
+        ],
+        [
+          107,
+          102,
+          3,
+          1
+        ],
+        [
+          120,
+          88,
+          1,
+          1
+        ],
+        [
+          120,
+          90,
+          3,
+          1
+        ],
+        [
+          120,
+          92,
+          3,
+          1
+        ]
+      ],
+      "mapName": "Outcast Coast 2"
     }
   ]
 }

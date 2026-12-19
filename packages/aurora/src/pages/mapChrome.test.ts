@@ -68,9 +68,18 @@ describe('T39: the map opens on Rosewood at zoom 15', () => {
     expect(m).not.toBeNull()
   })
 
-  it('is Rosewood from areas.json (x 8350, y 11750)', () => {
-    expect(Number(m?.[1])).toBe(8350)
-    expect(Number(m?.[2])).toBe(11750)
+  // Read from the committed areas.json, not a literal: the world moved +19,200 squares on
+  // 2026-12-18 (Main's OutcastKentucky), and the start must follow Rosewood wherever it is.
+  it('is Rosewood from areas.json', () => {
+    const areas = JSON.parse(readFileSync(fileURLToPath(new URL('../../public/data/areas.json', import.meta.url)), 'utf8')) as {
+      name: string
+      x: number
+      y: number
+    }[]
+    const rosewood = areas.find((a) => a.name === 'Rosewood')
+    expect(rosewood).toBeDefined()
+    expect(Number(m?.[1])).toBe(rosewood?.x)
+    expect(Number(m?.[2])).toBe(rosewood?.y)
   })
 
   it('is zoom 15, the owner\'s number', () => {

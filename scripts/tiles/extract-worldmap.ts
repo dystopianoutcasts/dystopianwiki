@@ -14,7 +14,7 @@
 // which would not hold if the legacy 300-square chunking used a different underlying square
 // size than B42's tile pyramid. It does not: only the CELL CONTAINER size changed between
 // B41 and B42 (300 squares to 256), not the square unit itself.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { simplify, readOwnedCells, mergeByOwnership, mapTag, tagItems, toSpecs } from './extract-streets'
 import type { MapSpec } from './extract-streets'
@@ -98,6 +98,86 @@ export function parseWorldmap(xml: string): RawFeature[] {
   return out
 }
 
+/**
+ * Parse a worldmap*.xml.bin, the copy the game itself reads when it exists (it wins over the
+ * .xml, WorldMapDataAssetManager.java:34). Version 2, cells of `cellSize` squares (the engine
+ * refuses anything but 256, WorldMapBinary.java, 42.23). Layout: 'IGMB', int version, int
+ * cellSize, int width, int height, string table (int count; short length + UTF-8 bytes), then
+ * width*height cell records: int x (-1 = no cell), int y, int featureCount; per feature a
+ * short geometry-type string index, a byte ring count, per ring a short point count and
+ * (short x, short y) points local to the cell, then a byte property count and (short name,
+ * short value) string indexes. Little endian. Only the outer ring (ring 0) is kept: holes are
+ * not drawn by this layer.
+ *
+ * Why (2026-12-18): Main's moved world kept its .bin files right (cells +75 at 256 squares)
+ * while some .xml copies were moved +75 at 300 squares (3,300 squares too far) or rewritten in
+ * 256-square cells, so the .xml no longer says where the game draws a shape.
+ */
+export function parseWorldmapBin(buf: Buffer): RawFeature[] {
+  if (buf.length < 24 || buf.toString('latin1', 0, 4) !== 'IGMB') throw new Error('not an IGMB worldmap .bin')
+  const version = buf.readInt32LE(4)
+  const cellSize = buf.readInt32LE(8)
+  if (version !== 2) throw new Error(`unsupported worldmap .bin version ${version}`)
+  const width = buf.readInt32LE(12)
+  const height = buf.readInt32LE(16)
+  let p = 20
+  const count = buf.readInt32LE(p)
+  p += 4
+  const table: string[] = []
+  for (let i = 0; i < count; i++) {
+    const len = buf.readUInt16LE(p)
+    p += 2
+    table.push(buf.toString('utf8', p, p + len))
+    p += len
+  }
+  const out: RawFeature[] = []
+  for (let c = 0; c < width * height; c++) {
+    const cellX = buf.readInt32LE(p)
+    p += 4
+    if (cellX === -1) continue
+    const cellY = buf.readInt32LE(p)
+    const featureCount = buf.readInt32LE(p + 4)
+    p += 8
+    for (let f = 0; f < featureCount; f++) {
+      const geometryType = table[buf.readUInt16LE(p)] as RawFeature['geometryType']
+      const ringCount = buf.readUInt8(p + 2)
+      p += 3
+      let points: [number, number][] = []
+      for (let r = 0; r < ringCount; r++) {
+        const n = buf.readUInt16LE(p)
+        p += 2
+        const ring: [number, number][] = []
+        for (let k = 0; k < n; k++) {
+          ring.push([cellX * cellSize + buf.readInt16LE(p), cellY * cellSize + buf.readInt16LE(p + 2)])
+          p += 4
+        }
+        if (r === 0) points = ring
+      }
+      const propertyCount = buf.readUInt8(p)
+      p += 1
+      const properties: Record<string, string> = {}
+      for (let k = 0; k < propertyCount; k++) {
+        properties[table[buf.readUInt16LE(p)]] = table[buf.readUInt16LE(p + 2)]
+        p += 4
+      }
+      if (points.length === 0) continue
+      if (geometryType !== 'Polygon' && geometryType !== 'LineString' && geometryType !== 'Point') continue
+      out.push({ geometryType, points, properties })
+    }
+  }
+  return out
+}
+
+/** One worldmap-shaped file of a map folder: its .xml.bin when present (what the game reads),
+ *  else its .xml; none when the folder ships neither. */
+function readWorldmapFile(mapFolder: string, xmlName: string): RawFeature[] | null {
+  const binPath = join(mapFolder, `${xmlName}.bin`)
+  if (existsSync(binPath)) return parseWorldmapBin(readFileSync(binPath))
+  const xmlPath = join(mapFolder, xmlName)
+  if (existsSync(xmlPath)) return parseWorldmap(readFileSync(xmlPath, 'utf8'))
+  return null
+}
+
 /** Roads and buildings from worldmap.xml; water is the same file's `water` property. */
 export function classifyMain(features: RawFeature[]): { roads: RoadFeature[]; buildings: BuildingFeature[]; water: WaterFeature[] } {
   const roads: RoadFeature[] = []
@@ -159,25 +239,20 @@ export function simplifyRing(points: [number, number][], closed: boolean, tolera
 // worldmap.xml and worldmap-forest.xml are each optional per map folder (a mod map need
 // not ship either - the sd_cc trial map has forest but no worldmap.xml at all).
 
-/** Read one map folder's worldmap.xml raw features, or none when it does not ship one. */
+/** Read one map folder's worldmap raw features (its .xml.bin when present, else its .xml), or
+ *  none when it ships neither. */
 export function readMapFolderWorldmapMain(mapFolder: string): RawFeature[] {
-  try {
-    return parseWorldmap(readFileSync(join(mapFolder, 'worldmap.xml'), 'utf8'))
-  } catch (e) {
-    console.warn(`no worldmap.xml in ${mapFolder} (${e instanceof Error ? e.message : String(e)}); it contributes no roads, buildings or water`)
-    return []
-  }
+  const features = readWorldmapFile(mapFolder, 'worldmap.xml')
+  if (features === null) console.warn(`no worldmap.xml(.bin) in ${mapFolder}; it contributes no roads, buildings or water`)
+  return features ?? []
 }
 
-/** Read one map folder's worldmap-forest.xml raw features, or none when it does not
- *  ship one. */
+/** Read one map folder's worldmap-forest raw features (its .xml.bin when present, else its
+ *  .xml), or none when it ships neither. */
 export function readMapFolderForest(mapFolder: string): RawFeature[] {
-  try {
-    return parseWorldmap(readFileSync(join(mapFolder, 'worldmap-forest.xml'), 'utf8'))
-  } catch (e) {
-    console.warn(`no worldmap-forest.xml in ${mapFolder} (${e instanceof Error ? e.message : String(e)}); it contributes no forest`)
-    return []
-  }
+  const features = readWorldmapFile(mapFolder, 'worldmap-forest.xml')
+  if (features === null) console.warn(`no worldmap-forest.xml(.bin) in ${mapFolder}; it contributes no forest`)
+  return features ?? []
 }
 
 /** Merge worldmap.xml and worldmap-forest.xml raw features from several map folders, in

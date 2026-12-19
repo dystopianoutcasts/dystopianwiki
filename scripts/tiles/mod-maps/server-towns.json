@@ -1,75 +1,82 @@
 {
-  "_comment": "One town label per server map mod (T45). None of these mods ships named regions, so regions.lua gives them no name. Names are editable; x, y are the centre of the cells the map owns, areaSquares is those cells times 256 squared. Used by extract-objects.ts --towns.",
+  "_comment": "One town label per server map mod (T45). None of these mods ships named regions, so regions.lua gives them no name. Names are editable; x, y are the centre of the cells the map owns, areaSquares is those cells times 256 squared. Used by extract-objects.ts --towns. Since 2026-12-18 every position is in the moved world (vanilla and every map +75 cells, 19,200 squares).",
   "towns": [
     {
       "map": "raven-creek-b42",
       "name": "Raven Creek",
-      "x": 5376,
-      "y": 16128,
+      "x": 24576,
+      "y": 35328,
       "areaSquares": 7602176
     },
     {
       "map": "raccooncity",
       "name": "Raccoon City",
-      "x": 1664,
-      "y": 4096,
+      "x": 20864,
+      "y": 23296,
       "areaSquares": 786432
     },
     {
       "map": "taylorsville",
       "name": "Taylorsville",
-      "x": 9728,
-      "y": 6912,
+      "x": 28928,
+      "y": 26112,
       "areaSquares": 1638400
     },
     {
       "map": "st-john-s-dairy-farm",
       "name": "St. John's Dairy Farm",
-      "x": 3968,
-      "y": 7424,
+      "x": 23168,
+      "y": 26624,
       "areaSquares": 393216
     },
     {
       "map": "dawntown",
       "name": "Dawn Town",
-      "x": 3072,
-      "y": 8192,
+      "x": 22272,
+      "y": 27392,
       "areaSquares": 262144
     },
     {
       "map": "atlas-underground-complex",
       "name": "Atlas Underground",
-      "x": 10240,
-      "y": 11904,
+      "x": 29440,
+      "y": 31104,
       "areaSquares": 1310720
     },
     {
       "map": "constown-ky",
       "name": "Constown",
-      "x": 5632,
-      "y": 11136,
+      "x": 24832,
+      "y": 30336,
       "areaSquares": 1179648
     },
     {
       "map": "havenfall",
       "name": "HavenFall",
-      "x": 4608,
-      "y": 8960,
+      "x": 23808,
+      "y": 28160,
       "areaSquares": 1048576
     },
     {
       "map": "anruisitown",
       "name": "Anruisi Town",
-      "x": 12416,
-      "y": 11520,
+      "x": 31616,
+      "y": 30720,
       "areaSquares": 1245184
     },
     {
       "map": "new-hartburg-ky",
       "name": "New Hartburg",
-      "x": 6784,
-      "y": 11264,
+      "x": 25984,
+      "y": 30464,
       "areaSquares": 1114112
+    },
+    {
+      "map": "prince-edward-island",
+      "name": "Lost Province",
+      "x": 29568,
+      "y": 15616,
+      "areaSquares": 146210816
     }
   ]
 }

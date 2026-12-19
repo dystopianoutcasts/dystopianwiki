@@ -1,5 +1,6 @@
 import L from 'leaflet'
 import type { TilesConfig } from './tiles'
+import { crsTransformation } from './coords'
 
 /**
  * Leaflet CRS whose map units are world squares: latlng.lng is square x and latlng.lat
@@ -11,10 +12,14 @@ import type { TilesConfig } from './tiles'
  * limits from the projection bounds of +-180, which are meaningless in square units and
  * would reject every tile. The tile layer's own `bounds` option keeps requests inside the
  * populated world instead.
+ *
+ * The pyramid's tile 0,0 starts at tiles.json's originSquare, so the transformation subtracts
+ * it (coords.ts crsTransformation): Leaflet then asks for the tile file that holds a square.
+ * Vanilla's origin was 0,0 and hid the missing offset until Main's world moved (2026-12-18).
  */
 export function makeCrs(cfg: TilesConfig): L.CRS {
-  const k = 1 / (cfg.squaresPerPixelAtMax * Math.pow(2, cfg.maxLevel))
+  const [a, b, c, d] = crsTransformation(cfg)
   return L.Util.extend({}, L.CRS.Simple, {
-    transformation: new L.Transformation(k, 0, k, 0),
+    transformation: new L.Transformation(a, b, c, d),
   }) as L.CRS
 }

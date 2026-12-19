@@ -1,8 +1,10 @@
 /**
  * Pure geometry for the home page map viewport (components/landing/ServerNow.tsx).
  *
- * World squares run 0..19968 (x) and 0..16128 (y), origin top left, y grows
- * downward. A zoom level's picture has `squaresPerPixel = 2 ** (15 - zoom)`
+ * The picture covers world squares WORLD_ORIGIN_X..+WORLD_WIDTH (x) and
+ * WORLD_ORIGIN_Y..+WORLD_HEIGHT (y), origin top left, y grows downward (map/tiles.json
+ * originSquare and world.squares). Main's world moved +75 cells on 2026-12-18
+ * (OutcastKentucky); it was 0..19968 by 0..16128 before. A zoom level's picture has `squaresPerPixel = 2 ** (15 - zoom)`
  * world squares per CSS pixel (zoom 15 is one pixel per square).
  *
  * No React, no DOM: kept free of both so they can be unit-tested directly
@@ -25,8 +27,12 @@ export interface ViewportSize {
   height: number
 }
 
-export const WORLD_WIDTH = 19968
-export const WORLD_HEIGHT = 16128
+/** The first square the tiles cover (map/tiles.json originSquare). */
+export const WORLD_ORIGIN_X = 18432
+export const WORLD_ORIGIN_Y = 10240
+/** Squares the tiles cover (map/tiles.json world.squares). */
+export const WORLD_WIDTH = 20736
+export const WORLD_HEIGHT = 25088
 
 export function squaresPerPixel(zoom: number): number {
   return 2 ** (15 - zoom)
@@ -85,8 +91,8 @@ export function zoomScale(zoom: number): MapScale {
  * a negative scroll when the viewport is bigger than the picture).
  */
 export function scrollAt(center: WorldPoint, viewportSize: ViewportSize, scale: MapScale): PixelPoint {
-  const px = center.x * scale.pixelsPerSquare
-  const py = center.y * scale.pixelsPerSquare
+  const px = (center.x - WORLD_ORIGIN_X) * scale.pixelsPerSquare
+  const py = (center.y - WORLD_ORIGIN_Y) * scale.pixelsPerSquare
   const maxX = Math.max(0, scale.width - viewportSize.width)
   const maxY = Math.max(0, scale.height - viewportSize.height)
   return {
@@ -97,7 +103,7 @@ export function scrollAt(center: WorldPoint, viewportSize: ViewportSize, scale: 
 
 /** Where a world square sits on the drawn picture, in CSS pixels from its top left. */
 export function worldToPixel(point: WorldPoint, scale: MapScale): PixelPoint {
-  return { x: point.x * scale.pixelsPerSquare, y: point.y * scale.pixelsPerSquare }
+  return { x: (point.x - WORLD_ORIGIN_X) * scale.pixelsPerSquare, y: (point.y - WORLD_ORIGIN_Y) * scale.pixelsPerSquare }
 }
 
 /** The world square at the centre of the viewport. Inverse of scrollAt away from the clamp. */
@@ -105,8 +111,8 @@ export function centerAt(scroll: PixelPoint, viewportSize: ViewportSize, scale: 
   const px = scroll.x + viewportSize.width / 2
   const py = scroll.y + viewportSize.height / 2
   return {
-    x: Math.round(px / scale.pixelsPerSquare),
-    y: Math.round(py / scale.pixelsPerSquare),
+    x: Math.round(px / scale.pixelsPerSquare) + WORLD_ORIGIN_X,
+    y: Math.round(py / scale.pixelsPerSquare) + WORLD_ORIGIN_Y,
   }
 }
 

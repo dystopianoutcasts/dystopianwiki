@@ -5,7 +5,7 @@ import { counterText, TBD } from '../../lib/homeSummary';
 import { dayCaption, viewerTimeZone } from '../../lib/homeSummaryRpc';
 import { chooseNameMode, loadNameMode, NAME_MODE_STORAGE_KEY, shownName, type NameMode } from '../../lib/nameMode';
 import type { MapDot } from '../../lib/serverNowDots';
-import { centerAt, fitScale, imageSize, scrollAt, truncateName, type MapScale, type WorldPoint } from '../../utils/mapView';
+import { centerAt, fitScale, imageSize, scrollAt, truncateName, worldToPixel, type MapScale, type WorldPoint } from '../../utils/mapView';
 import '../../styles/components/server-now.css';
 import { WhoIsOnNow } from './WhoIsOnNow';
 import { CrackedLens } from './BooneDetails';
@@ -36,8 +36,9 @@ function reducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-// Rosewood (map/areas.json): the opening position, owner's decision.
-const ROSEWOOD: WorldPoint = { x: 8350, y: 11750 };
+// Rosewood (map/areas.json): the opening position, owner's decision. Main's world moved
+// +19,200 squares on 2026-12-18 (OutcastKentucky); was 8350, 11750.
+const ROSEWOOD: WorldPoint = { x: 27550, y: 30950 };
 
 // Grid tracks sized in proportion to each tile's real width or height, so the
 // partial edge tiles keep their shape at any drawn size.
@@ -349,7 +350,7 @@ export function ServerNow() {
                 <li
                   key={dot.id}
                   className={dot.id === foundId ? 'server-now__player server-now__player--found' : 'server-now__player'}
-                  style={{ left: dot.x * scale.pixelsPerSquare, top: dot.y * scale.pixelsPerSquare }}
+                  style={{ left: worldToPixel(dot, scale).x, top: worldToPixel(dot, scale).y }}
                 >
                   <span className="server-now__dot" />
                   <span className="server-now__name">{truncateName(shownName(dot, nameMode))}</span>

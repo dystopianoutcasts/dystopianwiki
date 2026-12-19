@@ -47,6 +47,10 @@ param(
   # entry renders as a SEPARATE pyramid at html/map_data/mod_maps/<name>/<Layer>, sharing
   # the base grid because the template sets dzi_cell_range: all_mod_maps for every map.
   [string[]]$ModMaps = @(),
+  # The base map's folder when the server does not run vanilla's 'Muldraugh, KY' (Main since
+  # 2026-12-18: OutcastKentucky, vanilla moved +75 cells). Rendered with vanilla's own tile packs,
+  # as pzmap2dzi's 'default' entry (a later map_conf entry replaces an earlier one of the same name).
+  [string]$BaseMapPath = '',
   # Write the config, print its path and stop. For checking the config without a 30 minute render.
   [switch]$ConfigOnly
 )
@@ -73,12 +77,33 @@ $modMapsConfDir = Join-Path $PSScriptRoot 'mod-maps\server-maps.txt'
 # would otherwise unwrap to a bare scalar and break -join.
 $modMapNames = @($ModMaps | ForEach-Object { "'$_'" })
 $modMapsYaml = '[' + ($modMapNames -join ', ') + ']'
+$mapConfEntries = (& $fwd $modMapsConfDir)
+if ($BaseMapPath) {
+  if (-not (Test-Path -LiteralPath $BaseMapPath)) { throw "BaseMapPath not found: $BaseMapPath" }
+  $baseConf = @(
+    '# Written by render.ps1 -BaseMapPath. The base map replaces vanilla''s default entry.',
+    'default:',
+    "    map_path: '$((& $fwd $BaseMapPath).Replace("'", "''"))'",
+    '    texture: true',
+    "    texture_path: '{pz_root}/media/texturepacks'",
+    '    texture_files:',
+    '        - Tiles2x[.]floor.pack',
+    '        - JumboTrees2x[.]pack',
+    '        - JumboTreesBigs2x[.]pack',
+    '        - Overlays2x[.]pack',
+    '        - Tiles2x[.]pack'
+  ) -join "`n"
+  $baseConfPath = Join-Path $RepoPath 'conf\aurora-base-map.txt'
+  [System.IO.File]::WriteAllText($baseConfPath, $baseConf + "`n", (New-Object System.Text.UTF8Encoding($false)))
+  # Listed after the mod-maps file so its 'default' wins over vanilla.txt's.
+  $mapConfEntries = $mapConfEntries + "`n    - " + (& $fwd $baseConfPath)
+}
 $conf = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'pzmap2dzi.conf.template.yaml')).
   Replace('{{PZ_ROOT}}', (& $fwd $GamePath)).
   Replace('{{OUT}}', (& $fwd $Out)).
   Replace('{{MOD_ROOT}}', (& $fwd $ModRoot)).
   Replace('{{OMIT_LEVELS}}', "$OmitLevels").
-  Replace('{{MOD_MAPS_CONF}}', (& $fwd $modMapsConfDir)).
+  Replace('{{MOD_MAPS_CONF}}', $mapConfEntries).
   Replace('{{MOD_MAPS}}', $modMapsYaml)
 $confPath = Join-Path $RepoPath 'conf\aurora-render.yaml'
 # .NET write: Windows PowerShell 5.1 Set-Content -Encoding utf8 adds a BOM, which the YAML loader may reject.

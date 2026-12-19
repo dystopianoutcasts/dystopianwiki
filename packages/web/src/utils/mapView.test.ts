@@ -4,56 +4,81 @@
  * package.json); per T40, this is a small node:test file run directly with
  * `npx tsx --test src/utils/mapView.test.ts` from packages/web, not a new
  * test framework dependency.
+ *
+ * Points are written as offsets from the world's first square (`at(x, y)`), so the
+ * tests describe places on the picture. Main's world moved +75 cells on 2026-12-18
+ * (OutcastKentucky): the picture now starts at square 18432,10240 and is 20736 x 25088.
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { centerAt, centerOf, fitScale, imageSize, scrollAt, scrollFor, truncateName, worldToPixel, WORLD_HEIGHT, WORLD_WIDTH } from './mapView'
+import {
+  centerAt,
+  centerOf,
+  fitScale,
+  imageSize,
+  scrollAt,
+  scrollFor,
+  truncateName,
+  worldToPixel,
+  WORLD_HEIGHT,
+  WORLD_ORIGIN_X,
+  WORLD_ORIGIN_Y,
+  WORLD_WIDTH,
+} from './mapView'
 
 const ZOOM = 12
 const VIEWPORT = { width: 1100, height: 560 }
-const ROSEWOOD = { x: 8350, y: 11750 }
+/** A world square `x`, `y` squares from the picture's top left. */
+const at = (x: number, y: number) => ({ x: WORLD_ORIGIN_X + x, y: WORLD_ORIGIN_Y + y })
+// Rosewood (map/areas.json): 27550, 30950, which is 9118, 20710 from the top left.
+const ROSEWOOD = { x: 27550, y: 30950 }
 
-test('imageSize at zoom 12 matches the measured picture (T40 facts: 2496 x 2016)', () => {
+test('the picture starts at the first square tiles.json names and has its size (18432,10240; 20736 x 25088)', () => {
+  assert.deepEqual({ x: WORLD_ORIGIN_X, y: WORLD_ORIGIN_Y }, { x: 18432, y: 10240 })
+  assert.deepEqual({ w: WORLD_WIDTH, h: WORLD_HEIGHT }, { w: 20736, h: 25088 })
+})
+
+test('imageSize at zoom 12 is the world at 8 squares per pixel (2592 x 3136)', () => {
   const size = imageSize(ZOOM)
-  assert.equal(size.width, 2496)
-  assert.equal(size.height, 2016)
+  assert.equal(size.width, 2592)
+  assert.equal(size.height, 3136)
 })
 
 test('scrollFor centres Rosewood with no clamp (it is away from every edge)', () => {
   const scroll = scrollFor(ROSEWOOD, VIEWPORT, ZOOM)
-  // Rosewood at zoom 12 is pixel (1043.75, 1468.75).
-  assert.equal(scroll.x, 1043.75 - VIEWPORT.width / 2)
-  assert.equal(scroll.y, 1468.75 - VIEWPORT.height / 2)
+  // Rosewood at zoom 12 is pixel (9118 / 8, 20710 / 8) = (1139.75, 2588.75).
+  assert.equal(scroll.x, 1139.75 - VIEWPORT.width / 2)
+  assert.equal(scroll.y, 2588.75 - VIEWPORT.height / 2)
 })
 
 test('scrollFor clamps the left edge without disturbing an unclamped top', () => {
-  const scroll = scrollFor({ x: 0, y: 8000 }, VIEWPORT, ZOOM)
+  const scroll = scrollFor(at(0, 8000), VIEWPORT, ZOOM)
   assert.equal(scroll.x, 0)
   assert.equal(scroll.y, 8000 / 8 - VIEWPORT.height / 2)
 })
 
 test('scrollFor clamps the right edge without disturbing an unclamped top', () => {
-  const scroll = scrollFor({ x: WORLD_WIDTH, y: 8000 }, VIEWPORT, ZOOM)
+  const scroll = scrollFor(at(WORLD_WIDTH, 8000), VIEWPORT, ZOOM)
   const size = imageSize(ZOOM)
   assert.equal(scroll.x, size.width - VIEWPORT.width)
   assert.equal(scroll.y, 8000 / 8 - VIEWPORT.height / 2)
 })
 
 test('scrollFor clamps the top edge without disturbing an unclamped left', () => {
-  const scroll = scrollFor({ x: 8000, y: 0 }, VIEWPORT, ZOOM)
+  const scroll = scrollFor(at(8000, 0), VIEWPORT, ZOOM)
   assert.equal(scroll.y, 0)
   assert.equal(scroll.x, 8000 / 8 - VIEWPORT.width / 2)
 })
 
 test('scrollFor clamps the bottom edge without disturbing an unclamped left', () => {
-  const scroll = scrollFor({ x: 8000, y: WORLD_HEIGHT }, VIEWPORT, ZOOM)
+  const scroll = scrollFor(at(8000, WORLD_HEIGHT), VIEWPORT, ZOOM)
   const size = imageSize(ZOOM)
   assert.equal(scroll.y, size.height - VIEWPORT.height)
   assert.equal(scroll.x, 8000 / 8 - VIEWPORT.width / 2)
 })
 
 test('scrollFor never goes negative when the viewport is bigger than the picture', () => {
-  const scroll = scrollFor(ROSEWOOD, { width: 3000, height: 2500 }, ZOOM)
+  const scroll = scrollFor(ROSEWOOD, { width: 3000, height: 3500 }, ZOOM)
   assert.equal(scroll.x, 0)
   assert.equal(scroll.y, 0)
 })
@@ -66,11 +91,19 @@ test('centerOf inverts scrollFor at Rosewood (away from the edges)', () => {
 })
 
 test('centerOf inverts scrollFor at a second, arbitrary point away from the edges', () => {
-  const point = { x: 8000, y: 8000 }
+  const point = at(8000, 8000)
   const scroll = scrollFor(point, VIEWPORT, ZOOM)
   const back = centerOf(scroll, VIEWPORT, ZOOM)
   assert.equal(back.x, point.x)
   assert.equal(back.y, point.y)
+})
+
+test('a square left of or above the picture clamps to its edge, not past it', () => {
+  // The old world's Rosewood x (8350) is now west of the picture; at Rosewood's y only x clamps.
+  const scroll = scrollFor({ x: 8350, y: ROSEWOOD.y }, VIEWPORT, ZOOM)
+  assert.equal(scroll.x, 0)
+  assert.equal(scroll.y, 2588.75 - VIEWPORT.height / 2)
+  assert.deepEqual(scrollFor({ x: 0, y: 0 }, VIEWPORT, ZOOM), { x: 0, y: 0 })
 })
 
 test('truncateName leaves a short name alone', () => {
@@ -93,10 +126,10 @@ test('truncateName does not cut a name of exactly 24 characters', () => {
 test('fitScale: a wide screen shows the whole world width with the sharpest tiles that cover it', () => {
   const s = fitScale(1366)
   assert.equal(s.width, 1366)
-  assert.equal(s.tileZoom, 12, 'zoom 11 is 1248 wide, too small to cover 1366 without stretching')
+  assert.equal(s.tileZoom, 12, 'zoom 11 is 1296 wide, too small to cover 1366 without stretching')
   assert.equal(s.height, Math.round((WORLD_HEIGHT * 1366) / WORLD_WIDTH))
-  assert.equal(fitScale(2496).tileZoom, 12)
-  assert.equal(fitScale(2497).tileZoom, 13)
+  assert.equal(fitScale(2592).tileZoom, 12)
+  assert.equal(fitScale(2593).tileZoom, 13)
   assert.equal(fitScale(9000).tileZoom, 13, 'never past zoom 13')
 })
 
@@ -110,28 +143,32 @@ test('fitScale: a phone gets zoom 11 at its natural size and pans both ways', ()
 test('scrollAt/centerAt round-trip on a scaled picture, and a full-width picture never scrolls sideways', () => {
   const s = fitScale(1366)
   const v = { width: 1366, height: 560 }
-  const scroll = scrollAt({ x: 8350, y: 11750 }, v, s)
+  const scroll = scrollAt(ROSEWOOD, v, s)
   assert.equal(scroll.x, 0, 'the picture is exactly as wide as the viewport')
   const back = centerAt(scroll, v, s)
-  assert.ok(Math.abs(back.y - 11750) <= 1, `y round-trips, got ${back.y}`)
+  assert.ok(Math.abs(back.y - ROSEWOOD.y) <= 1, `y round-trips, got ${back.y}`)
   const phone = fitScale(390)
   const pv = { width: 390, height: 560 }
-  // Away from every edge (at zoom 11 Rosewood is too close to the bottom to centre).
-  const c = centerAt(scrollAt({ x: 8350, y: 8000 }, pv, phone), pv, phone)
-  assert.ok(Math.abs(c.x - 8350) <= 2 && Math.abs(c.y - 8000) <= 2, `phone round-trip, got ${c.x},${c.y}`)
+  const point = at(9118, 8000)
+  const c = centerAt(scrollAt(point, pv, phone), pv, phone)
+  assert.ok(Math.abs(c.x - point.x) <= 2 && Math.abs(c.y - point.y) <= 2, `phone round-trip, got ${c.x},${c.y}`)
 })
 
 test('clicking a name on the home page: the player ends up at the viewport centre, or at the picture edge', () => {
   const scale = fitScale(1100)
   const view = { width: 800, height: 400 }
-  const mid = { x: 8400, y: 11700 }
+  const mid = at(9168, 20660)
   const s = scrollAt(mid, view, scale)
   const px = worldToPixel(mid, scale)
   assert.ok(Math.abs(s.x + view.width / 2 - px.x) < 1e-9)
   assert.ok(Math.abs(s.y + view.height / 2 - px.y) < 1e-9)
   // Far north-west: clamped, so the player is off-centre but the picture still fills the viewport.
-  assert.deepEqual(scrollAt({ x: 10, y: 10 }, view, scale), { x: 0, y: 0 })
+  assert.deepEqual(scrollAt(at(10, 10), view, scale), { x: 0, y: 0 })
   // The centre the link then reports is the player's own square, within rounding.
   const back = centerAt(s, view, scale)
   assert.ok(Math.abs(back.x - mid.x) <= 1 && Math.abs(back.y - mid.y) <= 1)
+})
+
+test('worldToPixel puts the picture\'s first square at pixel 0,0', () => {
+  assert.deepEqual(worldToPixel(at(0, 0), fitScale(1366)), { x: 0, y: 0 })
 })

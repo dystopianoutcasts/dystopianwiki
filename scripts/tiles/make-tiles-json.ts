@@ -295,7 +295,11 @@ export function generateTilesJson(dir: string, opts: { baseUrl?: string; order?:
     maxLevel,
     format,
     cellSize: mapInfo.cell_size,
-    originSquare: { x: mapInfo.x0, y: mapInfo.y0 },
+    // pzmap2dzi's top view writes x0/y0 as the NEGATED pixel offset of the first cell
+    // (pzdzi.py:1035-1036, x0 = -(cxo * square_size * cell_size)), so the world's first square
+    // is -x0 / sqr. Vanilla starts at 0,0, which hid this until Main's world moved +75 cells
+    // (2026-12-18: x0 -18432 is the world starting at square 18432). `0 - v` keeps 0 from becoming -0.
+    originSquare: { x: (0 - mapInfo.x0) / mapInfo.sqr, y: (0 - mapInfo.y0) / mapInfo.sqr },
     squaresPerPixelAtMax: mapInfo.sqr,
     world: {
       pixels: { w: mapInfo.w, h: mapInfo.h },

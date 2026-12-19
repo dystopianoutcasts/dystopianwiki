@@ -28,6 +28,17 @@ export function pixelToSquare(cfg: TilesConfig, px: number, py: number, z: numbe
   return { x: px / scale + cfg.originSquare.x, y: py / scale + cfg.originSquare.y }
 }
 
+/**
+ * The map CRS's L.Transformation(a, b, c, d) (crs.ts): Leaflet's pixel at zoom z is
+ * 2^z * (a * x + b, c * y + d), which must equal squareToPixel at level z so the tile it asks
+ * for is the pyramid file that holds the square. The pyramid starts at originSquare, hence
+ * the offsets b and d.
+ */
+export function crsTransformation(cfg: TilesConfig): [number, number, number, number] {
+  const k = 1 / (cfg.squaresPerPixelAtMax * Math.pow(2, cfg.maxLevel))
+  return [k, (0 - cfg.originSquare.x) * k, k, (0 - cfg.originSquare.y) * k]
+}
+
 /** Cell (cellSize x cellSize squares) that holds a square. */
 export function cellOf(cfg: TilesConfig, sq: Square): { cx: number; cy: number } {
   return { cx: Math.floor(sq.x / cfg.cellSize), cy: Math.floor(sq.y / cfg.cellSize) }
