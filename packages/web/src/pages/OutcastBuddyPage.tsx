@@ -53,7 +53,7 @@ export function OutcastBuddyPage() {
           <p className="buddy__kicker">Dystopian Outcasts</p>
           <h1 className="buddy__title">Outcast Overclock</h1>
           <p className="buddy__lead">
-            Hi, and welcome! I'm Rax, and I'm really glad you're here. Outcast Overclock (formerly Outcast Checkpoint) is the small
+            Hi, and welcome! I'm Rax, and I'm really glad you're here. Outcast Overclock is the small
             helper that lets Project Zomboid run the Java side of our mods, like the{' '}
             <strong>Outcast Viewpoint</strong> first-person view and our loading screen. It also starts
             your game faster and sets how much memory (RAM) it can use. Setting it up takes about a
