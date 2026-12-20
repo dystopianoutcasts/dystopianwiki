@@ -18,13 +18,12 @@ import {
   type Leaderboard,
   type TabId,
 } from '../../lib/leaderboard';
-import type { NameMode } from '../../lib/nameMode';
 import { KillMarks, killMarkCount } from './BooneDetails';
 
 // The home page leaderboard as DystopianQoL's in-game window shows it (T66): Kills
 // (current character), All-Time Kills (the game's own Kills order), Deaths and Survival
 // tabs over one table each. No hooks, so it renders in a test;
-// Leaderboard.tsx owns the data, the selected tab, focus and the name mode.
+// Leaderboard.tsx owns the data, the selected tab and focus.
 //
 // Tabs follow the WAI-ARIA tabs pattern: role tablist/tab/tabpanel, aria-selected,
 // roving tabindex, Left/Right (wrapping), Home and End. Every panel is in the page;
@@ -32,7 +31,7 @@ import { KillMarks, killMarkCount } from './BooneDetails';
 // mod's PNGs) whose text alternative is the rank in words ("1st").
 
 export const LEAD_LINE =
-  'All-Time Kills, Deaths and Survival are ranked as the in-game Leaderboard window ranks them. Names follow the Survivor name / Username switch above.';
+  'All-Time Kills, Deaths and Survival are ranked as the in-game Leaderboard window ranks them. Names are account usernames.';
 
 export function tabDomId(prefix: string, tab: TabId): string {
   return `${prefix}-tab-${tab}`;
@@ -146,7 +145,6 @@ export interface LeaderboardViewProps {
   unavailable: boolean;
   /** The first answer has not come back yet: one quiet line, so no tab claims "no kills" early. */
   loading?: boolean;
-  mode: NameMode;
   tab: TabId;
   /** A tab was chosen: by click (viaKey false) or by an arrow, Home or End key (true: move focus too). */
   onSelect: (tab: TabId, viaKey: boolean) => void;
@@ -163,7 +161,6 @@ export function LeaderboardView({
   data,
   unavailable,
   loading = false,
-  mode,
   tab,
   onSelect,
   expanded = {},
@@ -214,7 +211,7 @@ export function LeaderboardView({
                 tab={t}
                 prefix={prefix}
                 selected={t === tab}
-                rows={tabRows(data, t, mode)}
+                rows={tabRows(data, t)}
                 expanded={expanded[t] === true}
                 onToggle={onToggle}
               />

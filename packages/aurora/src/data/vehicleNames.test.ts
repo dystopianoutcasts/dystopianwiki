@@ -35,9 +35,9 @@ describe('the name join', () => {
   })
   it('the tooltip label and the claimed label use the display name', () => {
     const car = { server_id: 's', vehicle_id: 1, script_name: 'Base.CarTaxi', x: 1, y: 2, z: 0, t: null, driver_username: null }
-    const [plain] = vehicleFeatures([car], [], 'account', names)
+    const [plain] = vehicleFeatures([car], names)
     expect(plain.label).toBe('Chevalier Nyala Taxi')
-    const [claimed] = vehicleFeatures([{ ...car, claimed_by: 'ann' }], [], 'account', names)
+    const [claimed] = vehicleFeatures([{ ...car, claimed_by: 'ann' }], names)
     expect(claimed.label).toBe('Chevalier Nyala Taxi - claimed by ann')
   })
   it('refreshes every 30 minutes', () => {

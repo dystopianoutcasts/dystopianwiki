@@ -45,7 +45,7 @@ export function BarRaceBoard({
             }}
           >
             <span className="metrics-row__place">{total > 0 ? rank + 1 : '-'}</span>
-            <span className="metrics-row__name">{track.displayName}</span>
+            <span className="metrics-row__name">{track.username}</span>
             <span className="metrics-row__track">
               <span className="metrics-row__bar" />
               <span className="metrics-row__value">{total > 0 ? valueText(total) : nothingYet}</span>

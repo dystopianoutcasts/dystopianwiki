@@ -1,10 +1,9 @@
 /**
- * Tests for the home page leaderboard (T66): tabs, rows, the name mode, the crowns' text
+ * Tests for the home page leaderboard (T66): tabs, rows, usernames only, the crowns' text
  * alternatives, the source line and the fallback before 036 exists.
  *
  * LeaderboardView has no hooks, so it renders with ./staticMarkup; handlers are found in the
- * element tree and called, as a click or a key press would. Leaderboard.tsx (the hook owner)
- * is held to subscribeNameMode by a source check, and the subscription itself is exercised.
+ * element tree and called, as a click or a key press would.
  * node:test, run with `npx tsx --test src/components/landing/Leaderboard.test.ts` from packages/web.
  */
 import assert from 'node:assert/strict'
@@ -13,7 +12,6 @@ import { test } from 'node:test'
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { LOADING_LINE, parseLeaderboard, UNAVAILABLE_LINE, type Leaderboard, type TabId } from '../../lib/leaderboard'
 import { BOARD_21, CONTRACT } from '../../lib/leaderboard.fixture'
-import { chooseNameMode, subscribeNameMode, type NameMode, type StorageLike } from '../../lib/nameMode'
 import { LeaderboardView } from './LeaderboardView'
 import { staticMarkup } from './staticMarkup'
 
@@ -23,7 +21,6 @@ const DATA = parseLeaderboard(CONTRACT)
 function view(
   opts: {
     tab?: TabId
-    mode?: NameMode
     data?: Leaderboard | null
     unavailable?: boolean
     onSelect?: (t: TabId, k: boolean) => void
@@ -36,7 +33,6 @@ function view(
     prefix: 'lb',
     data: opts.data === undefined ? DATA : opts.data,
     unavailable: opts.unavailable ?? false,
-    mode: opts.mode ?? 'character',
     tab: opts.tab ?? 'kills',
     onSelect: opts.onSelect ?? (() => {}),
     expanded: opts.expanded,
@@ -89,7 +85,7 @@ function rowsOf(html: string, tab: TabId): string[][] {
 test('title is the season; four tabs in a tablist, Kills selected by default', () => {
   const node = view()
   const html = staticMarkup(node)
-  assert.match(html, /<h2 class="home-section__title" id="lb-title">Season 1 leaderboard<\/h2>/)
+  assert.match(html, /<h2 class="home-section__title" id="lb-title">Season 2 leaderboard<\/h2>/)
   assert.match(html, /<div class="lb-tabs" role="tablist" aria-labelledby="lb-title">/)
   const t = tabs(node).map(propsOf)
   assert.deepEqual(t.map((p) => p.children), ['Kills', 'All-Time Kills', 'Deaths', 'Survival'])
@@ -104,9 +100,9 @@ test('title is the season; four tabs in a tablist, Kills selected by default', (
 
 test('Kills rows: current character only, one number each, ranked by it; a dead player\'s 0 stays', () => {
   assert.deepEqual(rowsOf(staticMarkup(view()), 'kills'), [
-    ['1', 'Pete Tard', '181'],
-    ['2', 'Hokalt', '12'],
-    ['3', 'fisher man', '3'],
+    ['1', 'Pootard', '181'],
+    ['2', 'hok', '12'],
+    ['3', 'rax', '3'],
     ['4', 'skye', '0'],
   ])
 })
@@ -169,10 +165,10 @@ test('zero rows (T70) render "0", and a dead player\'s Survival "0h", never hidd
 
 test('All-Time Kills rows: every character this season, in the game\'s order', () => {
   assert.deepEqual(rowsOf(staticMarkup(view({ tab: 'alltime' })), 'alltime'), [
-    ['1', 'Pete Tard', '181'],
-    ['2', 'fisher man', '214'],
+    ['1', 'Pootard', '181'],
+    ['2', 'rax', '214'],
     ['2', 'skye', '214'],
-    ['4', 'Hokalt', '12'],
+    ['4', 'hok', '12'],
   ])
 })
 
@@ -242,20 +238,21 @@ test('the selected tab shows its own rows and value format', () => {
   assert.deepEqual(tabs(deaths).map((e) => propsOf(e)['aria-selected']), [false, false, true, false])
   assert.deepEqual(rowsOf(staticMarkup(deaths), 'deaths'), [
     ['1', 'skye', '4'],
-    ['2', 'fisher man', '1'],
+    ['2', 'rax', '1'],
   ])
   assert.deepEqual(rowsOf(staticMarkup(view({ tab: 'survival' })), 'survival'), [
-    ['1', 'Pete Tard', '7d 8h'],
-    ['2', 'Hokalt', '24h'],
-    ['3', 'fisher man', '5h'],
+    ['1', 'Pootard', '7d 8h'],
+    ['2', 'hok', '24h'],
+    ['3', 'rax', '5h'],
   ])
   assert.match(staticMarkup(view({ tab: 'survival' })), /<th scope="col" class="lb-value">Survived<\/th>/)
 })
 
-test('the name mode flips names: survivor name (username when none) or username', () => {
-  assert.deepEqual(rowsOf(staticMarkup(view({ mode: 'character' })), 'kills').map((r) => r[1]), ['Pete Tard', 'Hokalt', 'fisher man', 'skye'])
-  assert.deepEqual(rowsOf(staticMarkup(view({ mode: 'account' })), 'kills').map((r) => r[1]), ['Pootard', 'hok', 'rax', 'skye'])
-  assert.deepEqual(rowsOf(staticMarkup(view({ mode: 'account' })), 'alltime').map((r) => r[1]), ['Pootard', 'rax', 'skye', 'hok'])
+test('names are usernames only: the display_name the server sends is never shown', () => {
+  assert.deepEqual(rowsOf(staticMarkup(view()), 'kills').map((r) => r[1]), ['Pootard', 'hok', 'rax', 'skye'])
+  assert.deepEqual(rowsOf(staticMarkup(view()), 'alltime').map((r) => r[1]), ['Pootard', 'rax', 'skye', 'hok'])
+  const html = staticMarkup(view())
+  for (const survivor of ['Pete Tard', 'Hokalt', 'fisher man']) assert.ok(!html.includes(survivor), survivor)
 })
 
 test('the source line under the table', () => {
@@ -266,7 +263,7 @@ test('the source line under the table', () => {
 
 test('before 036 exists: title, lead and the one fallback line, no tabs', () => {
   const html = staticMarkup(view({ data: null, unavailable: true }))
-  assert.match(html, /<h2 class="home-section__title" id="lb-title">Leaderboard<\/h2>/)
+  assert.match(html, /<h2 class="home-section__title" id="lb-title">Season 2 leaderboard<\/h2>/)
   assert.ok(html.includes(`<p class="home-section__note" role="status">${UNAVAILABLE_LINE}</p>`))
   assert.doesNotMatch(html, /role="tablist"/)
   assert.doesNotMatch(html, /lb-source/)
@@ -274,7 +271,7 @@ test('before 036 exists: title, lead and the one fallback line, no tabs', () => 
 
 test('while the first answer is on its way: one loading line, no tab says "no kills" yet', () => {
   const node = createElement(LeaderboardView, {
-    titleId: 'lb-title', prefix: 'lb', data: null, unavailable: false, loading: true, mode: 'character', tab: 'kills', onSelect: () => {}, now: NOW,
+    titleId: 'lb-title', prefix: 'lb', data: null, unavailable: false, loading: true, tab: 'kills', onSelect: () => {}, now: NOW,
   })
   const html = staticMarkup(node)
   assert.ok(html.includes(`<p class="home-section__note" role="status">${LOADING_LINE}</p>`))
@@ -292,17 +289,9 @@ test('no rows: each tab says so, and no table is drawn', () => {
   assert.doesNotMatch(staticMarkup(view({ data: null })), /<table/)
 })
 
-test('the switch in Who is on now reaches the leaderboard on the same page', () => {
-  const memory: StorageLike = { getItem: () => null, setItem: () => {} }
-  const seen: NameMode[] = []
-  const stop = subscribeNameMode((m) => seen.push(m))
-  chooseNameMode('account', () => {}, memory)
-  chooseNameMode('character', () => {}, memory)
-  stop()
-  chooseNameMode('account', () => {}, memory)
-  assert.deepEqual(seen, ['account', 'character'])
+test('the home page mounts the leaderboard, and the component renders the view', () => {
   const src = readFileSync(new URL('./Leaderboard.tsx', import.meta.url), 'utf8')
-  assert.match(src, /useEffect\(\(\) => subscribeNameMode\(setMode\), \[\]\)/)
+  assert.doesNotMatch(src, /NameMode|nameMode/)
   assert.match(src, /<LeaderboardView/)
   const home = readFileSync(new URL('../../pages/HomePage.tsx', import.meta.url), 'utf8')
   assert.match(home, /<Leaderboard \/>/)

@@ -44,7 +44,6 @@ export interface MetricsDay {
 export interface MetricsTopPlayer {
   rank: number
   username: string
-  displayName: string
   minutes: number
 }
 
@@ -145,7 +144,6 @@ export function parseMetricsSummary(raw: unknown): MetricsSummary | null {
       topTime.push({
         rank: zero(o.rank) || topTime.length + 1,
         username: o.username,
-        displayName: typeof o.display_name === 'string' && o.display_name ? o.display_name : o.username,
         minutes,
       })
     }

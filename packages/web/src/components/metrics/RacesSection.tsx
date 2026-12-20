@@ -8,17 +8,15 @@
  * The numbers are real: kills from kill_events, deaths from deaths, time played from the
  * rollup (aurora.metrics_races, migration 052); the math is in lib/metricsRaces.ts.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { currentSeason } from '../../lib/season'
 import { formatMinutes } from '../../lib/metrics'
-import { chooseNameMode, loadNameMode, NAME_MODE_STORAGE_KEY, subscribeNameMode, type NameMode } from '../../lib/nameMode'
 import {
   BIG_DEATH_HOLD_MS,
   bigDeathBetween,
   bigDeaths,
   buildLives,
   clockAtStep,
-  feedWithNames,
   formatDaysSurvived,
   leadership,
   lifeStateAt,
@@ -27,7 +25,6 @@ import {
   type RaceFeed,
   type RaceTrack,
 } from '../../lib/metricsRaces'
-import { NameModeSwitch } from '../landing/WhoIsOnNow'
 import { BarRaceBoard } from './BarRaceBoard'
 import { KillStills } from './KillStills'
 import { LivedRaceBoard, type LivedRow } from './LivedRaceBoard'
@@ -64,7 +61,7 @@ function firstActiveStep(tracks: readonly RaceTrack[]): number | null {
 
 function standingsAria(tracks: readonly RaceTrack[], step: number, valueText: (n: number) => string): string {
   return standingsAt(tracks, step)
-    .map((ti, k) => `${k + 1}. ${tracks[ti].displayName} ${valueText(tracks[ti].cumulative[step])}`)
+    .map((ti, k) => `${k + 1}. ${tracks[ti].username} ${valueText(tracks[ti].cumulative[step])}`)
     .join(', ')
 }
 
@@ -89,8 +86,8 @@ function barHeadline(
     const first = tracks[order[0]]
     const second = tracks[order[1]]
     if (!first || first.cumulative[step] === 0) return 'Nobody has scored yet this season.'
-    return `Now: ${first.displayName} leads the season with ${valueText(first.cumulative[step])}${
-      second && second.cumulative[step] > 0 ? `, ${second.displayName} close behind with ${valueText(second.cumulative[step])}` : ''
+    return `Now: ${first.username} leads the season with ${valueText(first.cumulative[step])}${
+      second && second.cumulative[step] > 0 ? `, ${second.username} close behind with ${valueText(second.cumulative[step])}` : ''
     }.`
   }
   return raceHeadline(tracks, lead, step, feed.seasonStart, words, bigHourVerb)
@@ -190,7 +187,7 @@ function LivedRace({ feed }: { feed: RaceFeed }) {
   const reduced = usePrefersReducedMotion()
   const nowHour = (feed.now.getTime() - feed.seasonStart.getTime()) / HOUR_MS
   const players = useMemo(
-    () => feed.lives.map((entry) => ({ username: entry.username, displayName: entry.displayName, name: entry.displayName, lives: buildLives(entry) })),
+    () => feed.lives.map((entry) => ({ username: entry.username, name: entry.username, lives: buildLives(entry) })),
     [feed],
   )
   const bigs = useMemo(() => bigDeaths(players), [players])
@@ -209,17 +206,17 @@ function LivedRace({ feed }: { feed: RaceFeed }) {
   // At the last step the race ends at the real now (a partial hour), not the last whole hour.
   const t = step >= feed.lastStep ? nowHour : Math.min(nowHour, step)
   const clock = clockWords(feed, step)
-  const rows: LivedRow[] = players.map((p) => ({ username: p.username, displayName: p.displayName, lives: p.lives, state: lifeStateAt(p.lives, t, nowHour) }))
+  const rows: LivedRow[] = players.map((p) => ({ username: p.username, lives: p.lives, state: lifeStateAt(p.lives, t, nowHour) }))
   const deaths = rows.reduce((n, r) => n + r.state.deaths, 0)
   const order = rows.map((_, i) => i).sort((a, b) => rows[b].state.current - rows[a].state.current || a - b)
   const leader = rows[order[0]]
   let latest: { endHour: number; days: number; name: string } | null = null
   for (const r of rows) {
     const d = r.state.lastDeath
-    if (d && d.endHour !== null && (!latest || d.endHour > latest.endHour)) latest = { endHour: d.endHour, days: d.days, name: r.displayName }
+    if (d && d.endHour !== null && (!latest || d.endHour > latest.endHour)) latest = { endHour: d.endHour, days: d.days, name: r.username }
   }
   const windowSteps = Math.max(3, Math.ceil(3600 / playback.msPerStep))
-  let headline = `${leader.displayName} has been alive the longest: ${formatDaysSurvived(leader.state.current)}.`
+  let headline = `${leader.username} has been alive the longest: ${formatDaysSurvived(leader.state.current)}.`
   let tone: HeadlineTone = 'normal'
   let big = false
   if (latest && t - latest.endHour < windowSteps * 2) {
@@ -235,11 +232,11 @@ function LivedRace({ feed }: { feed: RaceFeed }) {
     tone = 'normal'
   }
   if (step >= feed.lastStep && !playback.playing) {
-    headline = `Today: ${leader.displayName} has survived ${formatDaysSurvived(leader.state.current)} without dying.`
+    headline = `Today: ${leader.username} has survived ${formatDaysSurvived(leader.state.current)} without dying.`
     tone = 'normal'
   }
   const aria = `Bar chart of days survived by each character as of ${clock.day} ${clock.hour}: ${order
-    .map((i, k) => `${k + 1}. ${rows[i].displayName} ${rows[i].state.alive ? formatDaysSurvived(rows[i].state.current) : 'dead'}`)
+    .map((i, k) => `${k + 1}. ${rows[i].username} ${rows[i].state.alive ? formatDaysSurvived(rows[i].state.current) : 'dead'}`)
     .join(', ')}. ${deaths} ${deaths === 1 ? 'death' : 'deaths'} so far.`
   return (
     <RaceShell
@@ -259,23 +256,8 @@ function LivedRace({ feed }: { feed: RaceFeed }) {
   )
 }
 
-/** The Survivor name / Username choice: saved, shared with the home page and the live map, and followed across tabs. */
-function useNameMode(): [NameMode, (mode: NameMode) => void] {
-  const [mode, setMode] = useState<NameMode>(() => loadNameMode())
-  useEffect(() => subscribeNameMode(setMode), [])
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === NAME_MODE_STORAGE_KEY) setMode(loadNameMode())
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
-  const change = useCallback((next: NameMode) => chooseNameMode(next, setMode), [])
-  return [mode, change]
-}
-
 export function RacesSection({
-  feed: rawFeed,
+  feed,
   loading,
   season = currentSeason(new Date()),
 }: {
@@ -284,8 +266,6 @@ export function RacesSection({
   /** The season the races cover; the one being played when left out. */
   season?: number
 }) {
-  const [nameMode, setNameMode] = useNameMode()
-  const feed = useMemo(() => (rawFeed ? feedWithNames(rawFeed, nameMode) : null), [rawFeed, nameMode])
   return (
     <section className="metrics-section" aria-labelledby="metrics-races-title">
       <h2 className="metrics-section__title" id="metrics-races-title">
@@ -295,14 +275,6 @@ export function RacesSection({
         Season {season}, hour by hour, on the Eastern clock. These three are the only charts that move: press Pause, change the speed or drag the
         Hour slider whenever you like.
       </p>
-      {feed ? (
-        <div className="metrics-section__names">
-          <span className="metrics-section__names-label" aria-hidden="true">
-            Show names as
-          </span>
-          <NameModeSwitch mode={nameMode} onChange={setNameMode} />
-        </div>
-      ) : null}
       {loading && !feed ? <p className="metrics-card__empty">Loading the races...</p> : null}
       {!loading && !feed ? (
         <p className="metrics-card__empty">

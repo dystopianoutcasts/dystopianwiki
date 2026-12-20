@@ -5,7 +5,6 @@ import { useAchievementCounts } from '../../hooks/useAchievements';
 import { achievementCounterValue } from '../../lib/achievements';
 import { counterText, TBD } from '../../lib/homeSummary';
 import { dayCaption, viewerTimeZone } from '../../lib/homeSummaryRpc';
-import { chooseNameMode, loadNameMode, NAME_MODE_STORAGE_KEY, shownName, type NameMode } from '../../lib/nameMode';
 import type { MapDot } from '../../lib/serverNowDots';
 import {
   centerAt,
@@ -29,8 +28,7 @@ import { VEHICLES_FEATURE_ENABLED } from '../../config/features';
 // "The world right now": live counters from aurora.home_summary() (027), who is on,
 // then the server map as a full-width banner with a dot and name for each player
 // online, and a link to the live map centred on the same place. No zoom control,
-// no Leaflet. Names follow the Survivor name / Username switch (T62), saved under the
-// live map's own localStorage key, so one choice applies to both.
+// no Leaflet. Names are usernames only (owner decision 2026-12-19); there is no name switch.
 //
 // The banner is as wide as the page and a fixed height (owner, 2026-10-02). On a
 // wide screen the whole world's width is visible and it pans up and down; on a phone
@@ -133,8 +131,6 @@ export function ServerNow() {
   const [announcement, setAnnouncement] = useState('');
   const [center, setCenter] = useState<WorldPoint>(ROSEWOOD);
   const [scale, setScale] = useState<MapScale>(() => fitScale(1100));
-  const [nameMode, setNameMode] = useState<NameMode>(() => loadNameMode());
-  const changeNameMode = useCallback((mode: NameMode) => chooseNameMode(mode, setNameMode), []);
   const [overlays, setOverlays] = useState<MapOverlay[]>([]);
 
   // The mod-map overlays, read once from the live map's own tiles.json. If it cannot be
@@ -152,15 +148,6 @@ export function ServerNow() {
     return () => {
       alive = false;
     };
-  }, []);
-
-  // The live map in another tab changed the choice: follow it here too.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === NAME_MODE_STORAGE_KEY) setNameMode(loadNameMode());
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Measure the banner and size the picture to it, before paint, and again whenever
@@ -296,9 +283,9 @@ export function ServerNow() {
       // Cleared first so a repeat click is announced again.
       setAnnouncement('');
       if (announceFrame.current !== null) cancelAnimationFrame(announceFrame.current);
-      announceFrame.current = requestAnimationFrame(() => setAnnouncement(`Map centred on ${shownName(dot, nameMode)}`));
+      announceFrame.current = requestAnimationFrame(() => setAnnouncement(`Map centred on ${dot.username}`));
     },
-    [scale, nameMode],
+    [scale],
   );
 
   // Nothing may fire after the page is left.
@@ -336,8 +323,6 @@ export function ServerNow() {
         <div className="home-onnow">
           <WhoIsOnNow
             players={online}
-            mode={nameMode}
-            onModeChange={changeNameMode}
             onShow={showOnMap}
             emptyText={
               summary && summary.onlineNow > 0
@@ -424,7 +409,7 @@ export function ServerNow() {
                   style={{ left: worldToPixel(dot, scale).x, top: worldToPixel(dot, scale).y }}
                 >
                   <span className="server-now__dot" />
-                  <span className="server-now__name">{truncateName(shownName(dot, nameMode))}</span>
+                  <span className="server-now__name">{truncateName(dot.username)}</span>
                 </li>
               ))}
             </ul>

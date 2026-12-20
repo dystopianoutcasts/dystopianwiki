@@ -8,8 +8,6 @@ import { parseView, writeView } from '../state/url'
 import type { MapView as View } from '../state/url'
 import { loadLayerPrefs, saveLayerPrefs } from '../state/layerPrefs'
 import type { LayerKey, ToggleKey } from '../state/layerPrefs'
-import { loadNameMode, saveNameMode } from '../state/nameMode'
-import type { NameMode } from '../state/nameMode'
 import { useAuroraData } from '../data/useAuroraData'
 import { useSightings, useWatches } from '../data/useWatches'
 import { buildCatalog, splitWatched, watchingEntries } from '../data/vehicleCatalog'
@@ -35,7 +33,6 @@ import {
 import type { AreaRaw, StreetRaw, WorldMapRaw } from '../layers/transform'
 import { HealthPanel } from '../panels/Health'
 import { RosterPanel } from '../panels/Roster'
-import { NameModeToggle } from '../panels/NameModeToggle'
 import { LayerToggles, toggleInputId } from '../panels/LayerToggles'
 import { MapKey } from '../panels/MapKey'
 import { StreetSearch } from '../panels/StreetSearch'
@@ -157,7 +154,6 @@ export function MapPage() {
   const prefs = useMemo(() => withFeatureFlags(savedPrefs), [savedPrefs])
   // Vehicles off: no watch list is read (a null user makes no request) and no sighting is kept.
   const watchUserId = VEHICLES_FEATURE_ENABLED ? user?.id ?? null : null
-  const [nameMode, setNameMode] = useState<NameMode>(() => loadNameMode())
   const { worldMap: rawWorldMap, error: worldMapError } = useWorldMap(prefs.worldMap)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [flyTo, setFlyTo] = useState<{ x: number; y: number; zoom: number } | null>(null)
@@ -205,12 +201,12 @@ export function MapPage() {
   const streets = useMemo(() => streetFeatures(shown.streets), [shown.streets])
   const worldMap = useMemo(() => worldMapFeatures(shown.worldMap), [shown.worldMap])
   const areas = useMemo(() => areaFeatures(shown.areas), [shown.areas])
-  const players = useMemo(() => playerFeatures(positions.data, profiles.data, nameMode), [positions.data, profiles.data, nameMode])
-  const findable = useMemo(() => findablePlayers(positions.data, profiles.data, nameMode), [positions.data, profiles.data, nameMode])
+  const players = useMemo(() => playerFeatures(positions.data, profiles.data), [positions.data, profiles.data])
+  const findable = useMemo(() => findablePlayers(positions.data, profiles.data), [positions.data, profiles.data])
   // T72: a watched car is drawn once, in the watched layer, and left out of the ordinary one.
   const split = useMemo(() => splitWatched(vehicles.data, watches.watching), [vehicles.data, watches.watching])
-  const vehicleList = useMemo(() => vehicleFeatures(split.ordinary, profiles.data, nameMode, vehicleNames), [split.ordinary, profiles.data, nameMode, vehicleNames])
-  const watchedList = useMemo(() => watchedVehicleFeatures(split.matches, profiles.data, nameMode, vehicleNames), [split.matches, profiles.data, nameMode, vehicleNames])
+  const vehicleList = useMemo(() => vehicleFeatures(split.ordinary, vehicleNames), [split.ordinary, vehicleNames])
+  const watchedList = useMemo(() => watchedVehicleFeatures(split.matches, vehicleNames), [split.matches, vehicleNames])
   const catalog = useMemo(() => buildCatalog(vehicleScripts, vehicleNames, vehicles.data), [vehicleScripts, vehicleNames, vehicles.data])
   const watchingList = useMemo(
     () => watchingEntries(watches.watching, catalog, vehicleNames, vehicles.data),
@@ -222,10 +218,10 @@ export function MapPage() {
     [split.matches],
   )
   const flyToCar = useCallback((pos: { x: number; y: number }) => setFlyTo({ x: pos.x, y: pos.y, zoom: SEARCH_PLAYER_ZOOM }), [])
-  const safehouseList = useMemo(() => safehouseFeatures(safehouses.data, profiles.data, nameMode), [safehouses.data, profiles.data, nameMode])
+  const safehouseList = useMemo(() => safehouseFeatures(safehouses.data), [safehouses.data])
   const npcGroupList = useMemo(() => npcGroupFeatures(npcGroups.data), [npcGroups.data])
   const npcOutpostList = useMemo(() => npcOutpostFeatures(npcOutposts.data), [npcOutposts.data])
-  const deathList = useMemo(() => deathFeatures(deaths.data, profiles.data, nameMode, isAdmin, now), [deaths.data, profiles.data, nameMode, isAdmin, now])
+  const deathList = useMemo(() => deathFeatures(deaths.data, isAdmin, now), [deaths.data, isAdmin, now])
   const zoneList = useMemo(() => zoneFeatures(zones.data), [zones.data])
   const objectList = useMemo(() => objectFeatures(objects.data), [objects.data])
   const heat = useMemo(() => (cfg ? heatPoints(grid.data, cfg, now) : []), [grid.data, cfg, now])
@@ -247,11 +243,6 @@ export function MapPage() {
     input?.focus()
     if (document.activeElement !== input) sheetToggleRef.current?.focus()
   }, [setLayer])
-
-  const onNameModeChange = useCallback((mode: NameMode) => {
-    saveNameMode(mode)
-    setNameMode(mode)
-  }, [])
 
   const initialView = useMemo<View | null>(() => {
     if (!cfg) return null
@@ -345,7 +336,6 @@ export function MapPage() {
           <span className="brand">Live Map</span>
         </div>
         <p className="rt-status" role="status">{statusText}</p>
-        <NameModeToggle mode={nameMode} onChange={onNameModeChange} />
         <StreetSearch streets={streets} onSelect={onSelectStreet} />
         <FindPlayer players={findable} onSelect={(pos) => setFlyTo({ x: pos.x, y: pos.y, zoom: SEARCH_PLAYER_ZOOM })} />
         {VEHICLES_FEATURE_ENABLED ? (
@@ -362,7 +352,7 @@ export function MapPage() {
             onRetry={watches.retry}
           />
         ) : null}
-        <RosterPanel profiles={profiles.data} error={profiles.error} mode={nameMode} />
+        <RosterPanel profiles={profiles.data} error={profiles.error} />
         {isAdmin ? <HealthPanel latest={latest} samples={samples} error={healthError} now={now} /> : null}
         {isAdmin ? <MapNotices noTiles={noTiles} pendingWorld={serverMaps.pendingWorld} /> : null}
         <LayerToggles prefs={prefs} onChange={setLayer} notes={notes} />

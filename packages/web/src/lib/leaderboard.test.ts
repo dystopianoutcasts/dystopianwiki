@@ -41,9 +41,9 @@ test('parse: the contract keeps every list, row and top-level figure', () => {
   assert.equal(d.kills.length, 4)
   assert.equal(d.deaths.length, 2)
   assert.equal(d.survival.length, 3)
-  assert.deepEqual(d.kills[1], { rank: 2, username: 'rax', displayName: 'fisher man', live: 3, total: 214, alive: true, online: false })
-  assert.deepEqual(d.deaths[0], { rank: 1, username: 'skye', displayName: null, deaths: 4, alive: false, online: false })
-  assert.deepEqual(d.survival[0], { rank: 1, username: 'Pootard', displayName: 'Pete Tard', hours: 176.3, alive: true, online: true })
+  assert.deepEqual(d.kills[1], { rank: 2, username: 'rax', live: 3, total: 214, alive: true, online: false })
+  assert.deepEqual(d.deaths[0], { rank: 1, username: 'skye', deaths: 4, alive: false, online: false })
+  assert.deepEqual(d.survival[0], { rank: 1, username: 'Pootard', hours: 176.3, alive: true, online: true })
 })
 
 test('parse: a broken payload drops bad rows and unknown keys, never the board', () => {
@@ -101,7 +101,7 @@ test('current-life kills: live descending then username, zero lives kept; mod so
     [3, 'rax', 3],
     [4, 'skye', 0],
   ])
-  const row = (username: string, live: number, total: number) => ({ rank: 9, username, displayName: null, live, total, alive: true, online: false })
+  const row = (username: string, live: number, total: number) => ({ rank: 9, username, live, total, alive: true, online: false })
   const tied = [row('c', 2, 2), row('b', 5, 90), row('z', 0, 7), row('a', 5, 5)]
   // T69's rule in the mod source: a tie is listed by username and does not share a rank.
   assert.deepEqual(currentLifeKills(tied, 'mod').map((r) => [r.rank, r.username, r.live]), [
@@ -129,14 +129,14 @@ test('current-life kills: live descending then username, zero lives kept; mod so
 test('all rows (T70): every row the function returned, 21 of 21 on every tab, nothing capped', () => {
   const d = parseLeaderboard(BOARD_21)
   assert.ok(d)
-  for (const tab of ['kills', 'alltime', 'deaths', 'survival'] as const) assert.equal(tabRows(d, tab, 'account').length, 21, tab)
-  assert.deepEqual(tabRows(d, 'alltime', 'account').map((r) => r.rank), Array.from({ length: 21 }, (_, i) => i + 1))
-  assert.deepEqual(tabRows(d, 'alltime', 'account').slice(3, 5).map((r) => [r.rank, r.name, r.value]), [
+  for (const tab of ['kills', 'alltime', 'deaths', 'survival'] as const) assert.equal(tabRows(d, tab).length, 21, tab)
+  assert.deepEqual(tabRows(d, 'alltime').map((r) => r.rank), Array.from({ length: 21 }, (_, i) => i + 1))
+  assert.deepEqual(tabRows(d, 'alltime').slice(3, 5).map((r) => [r.rank, r.name, r.value]), [
     [4, 'Ann', '40'],
     [5, 'Bo', '40'],
   ])
   // Kills (current life) re-ranks by live: Crusty's banked 76 is all-time only.
-  const kills = tabRows(d, 'kills', 'account')
+  const kills = tabRows(d, 'kills')
   assert.deepEqual(kills.slice(0, 3).map((r) => [r.rank, r.name, r.value]), [
     [1, 'Pootard', '70'],
     [2, 'Ann', '40'],
@@ -150,10 +150,10 @@ test('all rows (T70): every row the function returned, 21 of 21 on every tab, no
 
 test('zero rows (T70) read "0", and a dead player\'s Survival reads "0h"; none is dropped', () => {
   const d = parseLeaderboard(BOARD_21)
-  assert.deepEqual(tabRows(d, 'alltime', 'account').slice(-1)[0], { key: '21-Payo-20', rank: 21, medal: null, rankText: '21st', name: 'Payo', value: '0' })
-  assert.equal(tabRows(d, 'deaths', 'account').filter((r) => r.value === '0').length, 20)
-  assert.deepEqual(tabRows(d, 'survival', 'account').slice(-1)[0]?.value, '0h')
-  assert.equal(tabRows(d, 'survival', 'account').slice(-1)[0]?.name, 'Crusty')
+  assert.deepEqual(tabRows(d, 'alltime').slice(-1)[0], { key: '21-Payo-20', rank: 21, medal: null, rankText: '21st', name: 'Payo', value: '0' })
+  assert.equal(tabRows(d, 'deaths').filter((r) => r.value === '0').length, 20)
+  assert.deepEqual(tabRows(d, 'survival').slice(-1)[0]?.value, '0h')
+  assert.equal(tabRows(d, 'survival').slice(-1)[0]?.name, 'Crusty')
   assert.equal(d?.survival.slice(-1)[0]?.alive, false)
 })
 
@@ -187,31 +187,31 @@ test('rank words: ordinals for the crowns\' text alternatives', () => {
   ])
 })
 
-test('tab rows: each tab formats its value, ranks 1-3 get medals (ties share), names follow the mode', () => {
+test('tab rows: each tab formats its value, ranks 1-3 get medals (ties share), names are usernames only, never the display_name the server sends', () => {
   const d = parseLeaderboard(CONTRACT)
-  const kills = tabRows(d, 'kills', 'character')
+  const kills = tabRows(d, 'kills')
   assert.deepEqual(
     kills.map((r) => [r.rank, r.medal, r.rankText, r.name, r.value]),
     [
-      [1, 'gold', '1st', 'Pete Tard', '181'],
-      [2, 'silver', '2nd', 'Hokalt', '12'],
-      [3, 'bronze', '3rd', 'fisher man', '3'],
+      [1, 'gold', '1st', 'Pootard', '181'],
+      [2, 'silver', '2nd', 'hok', '12'],
+      [3, 'bronze', '3rd', 'rax', '3'],
       [4, null, '4th', 'skye', '0'],
     ],
   )
-  assert.deepEqual(tabRows(d, 'kills', 'account').map((r) => r.name), ['Pootard', 'hok', 'rax', 'skye'])
+  assert.deepEqual(tabRows(d, 'kills').map((r) => r.name), ['Pootard', 'hok', 'rax', 'skye'])
   assert.deepEqual(
-    tabRows(d, 'alltime', 'character').map((r) => [r.rank, r.medal, r.name, r.value]),
+    tabRows(d, 'alltime').map((r) => [r.rank, r.medal, r.name, r.value]),
     [
-      [1, 'gold', 'Pete Tard', '181'],
-      [2, 'silver', 'fisher man', '214'],
+      [1, 'gold', 'Pootard', '181'],
+      [2, 'silver', 'rax', '214'],
       [2, 'silver', 'skye', '214'],
-      [4, null, 'Hokalt', '12'],
+      [4, null, 'hok', '12'],
     ],
   )
-  assert.deepEqual(tabRows(d, 'deaths', 'character').map((r) => [r.name, r.value]), [['skye', '4'], ['fisher man', '1']])
-  assert.deepEqual(tabRows(d, 'survival', 'character').map((r) => [r.medal, r.value]), [['gold', '7d 8h'], ['silver', '24h'], ['bronze', '5h']])
-  assert.deepEqual(tabRows(null, 'kills', 'character'), [])
+  assert.deepEqual(tabRows(d, 'deaths').map((r) => [r.name, r.value]), [['skye', '4'], ['rax', '1']])
+  assert.deepEqual(tabRows(d, 'survival').map((r) => [r.medal, r.value]), [['gold', '7d 8h'], ['silver', '24h'], ['bronze', '5h']])
+  assert.deepEqual(tabRows(null, 'kills'), [])
   assert.equal(new Set(kills.map((r) => r.key)).size, kills.length)
 })
 

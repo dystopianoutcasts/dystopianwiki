@@ -1,9 +1,8 @@
 import { EMPTY_LINE, ERROR_FIRST_LINE, ERROR_LINE, LOADING_LINE, rowParts, type AchievementItem } from '../../lib/achievements';
-import type { NameMode } from '../../lib/nameMode';
 
 // The "Latest achievements" section's markup (migration 056). No hooks and no style imports, so it
-// renders in a test (achievements.test.ts); LatestAchievements.tsx owns the data, the clock, the
-// name mode and the announcement. All text is rendered as React text, never as HTML.
+// renders in a test (achievements.test.ts); LatestAchievements.tsx owns the data, the clock and
+// the announcement. Names are usernames only (owner decision 2026-12-19). All text is rendered as React text, never as HTML.
 //
 // Accessibility: a semantic ordered list (newest first); only the newest arrival is read out,
 // politely, through one small live region (never the whole list); the relative time is a <time>
@@ -13,7 +12,6 @@ export interface LatestAchievementsViewProps {
   /** The id of the section's heading. */
   titleId: string;
   items: readonly AchievementItem[] | null;
-  mode: NameMode;
   now: Date;
   loading: boolean;
   /** The last refresh failed; `items` is the last good list, when there is one. */
@@ -22,8 +20,8 @@ export interface LatestAchievementsViewProps {
   announcement: string;
 }
 
-/** No hooks, so it renders in a test. LatestAchievements owns the data, the clock and the name mode. */
-export function LatestAchievementsView({ titleId, items, mode, now, loading, failed, announcement }: LatestAchievementsViewProps) {
+/** No hooks, so it renders in a test. LatestAchievements owns the data, and the clock. */
+export function LatestAchievementsView({ titleId, items, now, loading, failed, announcement }: LatestAchievementsViewProps) {
   return (
     <section className="home-section" aria-labelledby={titleId}>
       <div className="home-section__inner">
@@ -39,7 +37,7 @@ export function LatestAchievementsView({ titleId, items, mode, now, loading, fai
         {items !== null && items.length > 0 && (
           <ol className="ach-feed" aria-label="Latest achievements, newest first">
             {items.map((item) => {
-              const parts = rowParts(item, mode, now);
+              const parts = rowParts(item, now);
               return (
                 <li className="ach-feed__row" key={item.key}>
                   <span className="ach-feed__who">{parts.who}</span>

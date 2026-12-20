@@ -1,7 +1,7 @@
 // T34 structural checks: no working React render setup in this repo (see
 // data/useAuroraData.test.ts's header comment for why), so components are asserted on
 // as source text, the same approach that file already uses for T19/T23.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -14,7 +14,6 @@ const signInDialogSrc = readFileSync(fileURLToPath(new URL('../auth/SignInDialog
 // header comment) - its exported numeric constants are asserted on as source text too.
 const mapViewSrc = readFileSync(fileURLToPath(new URL('../map/MapView.tsx', import.meta.url)), 'utf8')
 const findPlayerSrc = readFileSync(fileURLToPath(new URL('../panels/FindPlayer.tsx', import.meta.url)), 'utf8')
-const nameModeToggleSrc = readFileSync(fileURLToPath(new URL('../panels/NameModeToggle.tsx', import.meta.url)), 'utf8')
 const rosterSrc = readFileSync(fileURLToPath(new URL('../panels/Roster.tsx', import.meta.url)), 'utf8')
 
 describe('T34: the top bar is gone', () => {
@@ -175,40 +174,34 @@ describe('T41: players and their names draw above everything else', () => {
   })
 })
 
-describe('T44: name mode toggle (usernames are intentionally public, owner decision)', () => {
-  it('NameModeToggle.tsx offers exactly the two modes, as radio inputs sharing one group', () => {
-    expect(nameModeToggleSrc).toMatch(/<legend>Show names as<\/legend>/)
-    expect(nameModeToggleSrc).toMatch(/type="radio"/)
-    expect(nameModeToggleSrc).toMatch(/name="name-mode"/)
-    expect(nameModeToggleSrc).toMatch(/value="character"/)
-    expect(nameModeToggleSrc).toMatch(/value="account"/)
-    expect(nameModeToggleSrc).toMatch(/Character names/)
-    expect(nameModeToggleSrc).toMatch(/Account usernames/)
+describe('usernames only (owner decision 2026-12-19): no name switch, no character names', () => {
+  it('the name toggle and its saved setting are gone', () => {
+    expect(existsSync(fileURLToPath(new URL('../panels/NameModeToggle.tsx', import.meta.url)))).toBe(false)
+    expect(existsSync(fileURLToPath(new URL('../state/nameMode.ts', import.meta.url)))).toBe(false)
+    expect(mapPageSrc).not.toMatch(/NameMode|nameMode|Character names/)
+    expect(rosterSrc).not.toMatch(/NameMode|mode/)
   })
 
-  it('MapPage.tsx renders the toggle before StreetSearch and wires it to nameMode state', () => {
-    const toggleAt = mapPageSrc.indexOf('<NameModeToggle')
-    const searchAt = mapPageSrc.indexOf('<StreetSearch')
-    expect(toggleAt).toBeGreaterThan(-1)
-    expect(searchAt).toBeGreaterThan(-1)
-    expect(toggleAt).toBeLessThan(searchAt)
-    expect(mapPageSrc).toMatch(/loadNameMode/)
-    expect(mapPageSrc).toMatch(/saveNameMode/)
+  it('MapPage.tsx builds every feature without a name mode or profile names', () => {
+    expect(mapPageSrc).toMatch(/playerFeatures\(positions\.data, profiles\.data\)/)
+    expect(mapPageSrc).toMatch(/findablePlayers\(positions\.data, profiles\.data\)/)
+    // T72: the ordinary cars (watched ones left out) and the watched ones.
+    expect(mapPageSrc).toMatch(/vehicleFeatures\(split\.ordinary, vehicleNames\)/)
+    expect(mapPageSrc).toMatch(/watchedVehicleFeatures\(split\.matches, vehicleNames\)/)
+    expect(mapPageSrc).toMatch(/safehouseFeatures\(safehouses\.data\)/)
+    expect(mapPageSrc).toMatch(/deathFeatures\(deaths\.data, isAdmin, now\)/)
+    expect(mapPageSrc).toMatch(/<RosterPanel profiles=\{profiles\.data\} error=\{profiles\.error\} \/>/)
   })
 
-  it('MapPage.tsx threads nameMode into every feature builder that can show a name', () => {
-    expect(mapPageSrc).toMatch(/playerFeatures\(positions\.data, profiles\.data, nameMode\)/)
-    expect(mapPageSrc).toMatch(/findablePlayers\(positions\.data, profiles\.data, nameMode\)/)
-    // T72: the ordinary cars (watched ones left out) and the watched ones, both by name mode.
-    expect(mapPageSrc).toMatch(/vehicleFeatures\(split\.ordinary, profiles\.data, nameMode, vehicleNames\)/)
-    expect(mapPageSrc).toMatch(/watchedVehicleFeatures\(split\.matches, profiles\.data, nameMode, vehicleNames\)/)
-    expect(mapPageSrc).toMatch(/safehouseFeatures\(safehouses\.data, profiles\.data, nameMode\)/)
-    expect(mapPageSrc).toMatch(/<RosterPanel profiles=\{profiles\.data\} error=\{profiles\.error\} mode=\{nameMode\}/)
+  it('Roster.tsx lists usernames, sorted alphabetically', () => {
+    expect(rosterSrc).not.toMatch(/display_name/)
+    expect(rosterSrc).toMatch(/name: p\.username/)
+    expect(rosterSrc).toMatch(/localeCompare/)
   })
 
-  it('Roster.tsx takes a mode prop rather than always reading display_name', () => {
-    expect(rosterSrc).toMatch(/mode: NameMode/)
-    expect(rosterSrc).toMatch(/pickName\(mode, p\.display_name, p\.username\)/)
+  it('the profile query no longer selects display_name', () => {
+    const queriesSrc = readFileSync(fileURLToPath(new URL('../data/queries.ts', import.meta.url)), 'utf8')
+    expect(queriesSrc).toMatch(/\.select\('server_id,username,last_seen,online,hours_survived,is_dead'\)/)
   })
 })
 

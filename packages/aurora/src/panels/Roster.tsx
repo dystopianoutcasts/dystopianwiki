@@ -1,20 +1,11 @@
 import type { PlayerPublic } from '../data/types'
-import type { NameMode } from '../state/nameMode'
 
-/** Same rule as layers/transform.ts's pickName - kept local since this is the only
- * non-map-layer place a name is picked. `account` always shows the username; `character`
- * shows the display name and falls back to the username only when there is none. */
-function pickName(mode: NameMode, displayName: string | null, username: string): string {
-  return mode === 'account' ? username : displayName || username
-}
-
-/** Text list of who is online. Also the accessible alternative to the map markers. Sorted
- * by whichever name is currently shown (T44), so the list reads alphabetically in either
- * mode rather than jumping to a username order while account mode is off. */
-export function RosterPanel({ profiles, error, mode }: { profiles: PlayerPublic[]; error: string | null; mode: NameMode }) {
+/** Text list of who is online. Also the accessible alternative to the map markers. Names are
+ * usernames only (owner decision 2026-12-19), sorted alphabetically. */
+export function RosterPanel({ profiles, error }: { profiles: PlayerPublic[]; error: string | null }) {
   const online = profiles
     .filter((p) => p.online)
-    .map((p) => ({ p, name: pickName(mode, p.display_name, p.username) }))
+    .map((p) => ({ p, name: p.username }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return (
     <section className="panel" aria-labelledby="roster-h">

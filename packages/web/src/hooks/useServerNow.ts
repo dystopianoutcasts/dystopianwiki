@@ -12,9 +12,8 @@
  * The join to online, living players is lib/serverNowDots.ts (buildDots), which
  * mirrors playerFeatures in packages/aurora/src/layers/transform.ts. The "Who is on
  * now" list is every online player (buildOnlineList, T77), dead or without a
- * position included, so it counts what the counter and the map's roster count. Each dot carries
- * the username and the survivor's name (T62); components/landing/ServerNow.tsx picks
- * which one to show from the Survivor name / Username toggle (lib/nameMode.ts).
+ * position included, so it counts what the counter and the map's roster count. Names shown are
+ * usernames only (owner decision 2026-12-19); the survivor name is not even selected here.
  */
 import { useQuery } from '@tanstack/react-query'
 import { auroraClient, AURORA_SERVER_ID } from '../lib/aurora'
@@ -44,7 +43,7 @@ async function fetchServerNow(): Promise<ServerNowData> {
     const [playersRes, positionsRes] = await Promise.all([
       auroraClient
         .from('players_public')
-        .select('username,display_name,online,is_dead')
+        .select('username,online,is_dead')
         .eq('server_id', AURORA_SERVER_ID)
         .eq('online', true),
       auroraClient.from('player_positions_visible').select('username,x,y').eq('server_id', AURORA_SERVER_ID),

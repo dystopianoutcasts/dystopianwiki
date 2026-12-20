@@ -54,7 +54,10 @@ test('a full answer parses: hourly and daily sorted, bad rows dropped, nulls kep
   assert.equal(s.daily[0].kills, 40)
   assert.equal(s.daily[1].avg, 1.2)
   assert.equal(s.topTime.length, 2)
-  assert.equal(s.topTime[1].displayName, 'two')
+  assert.equal(s.topTime[1].username, 'two')
+  // The server row for 'one' carries display_name 'One'; it is ignored.
+  assert.equal(s.topTime[0].username, 'one')
+  assert.equal('displayName' in s.topTime[0], false)
   assert.deepEqual(s.totals, { hoursPlayed: 99.5, uniquePlayers: 20, newPlayers: 7, peak: 9, deaths: 12, kills: 1234 })
 })
 

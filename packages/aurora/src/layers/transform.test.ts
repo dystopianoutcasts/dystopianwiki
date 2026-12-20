@@ -28,24 +28,26 @@ function pos(over: Partial<VisiblePosition> = {}): VisiblePosition {
     is_delayed: false, is_rounded: false, ...over,
   }
 }
-function prof(over: Partial<PlayerPublic> = {}): PlayerPublic {
+// The server may still send display_name; the map ignores it (usernames only, owner decision
+// 2026-12-19), so the fixture carries one to prove that.
+function prof(over: Partial<PlayerPublic> & { display_name?: string | null } = {}): PlayerPublic {
   return {
     server_id: 's', username: 'alice', display_name: 'Alice W', last_seen: null, online: true,
     hours_survived: 12.9, is_dead: false, ...over,
-  }
+  } as PlayerPublic
 }
 
 describe('player features', () => {
-  it('puts y first in latlng and labels with display name and whole hours survived', () => {
-    const [f] = playerFeatures([pos()], [prof()], 'character')
+  it('puts y first in latlng and labels with the username and whole hours survived', () => {
+    const [f] = playerFeatures([pos()], [prof()])
     expect(f.latlng).toEqual([200, 100])
-    expect(f.label).toBe('Alice W - 12 h survived')
+    expect(f.label).toBe('alice - 12 h survived')
     expect(f.delayed).toBe(false)
   })
 
   it('T41: name is the name alone, with no hours-survived or delayed note even when label has both', () => {
-    const [f] = playerFeatures([pos({ is_delayed: true })], [prof()], 'character')
-    expect(f.name).toBe('Alice W')
+    const [f] = playerFeatures([pos({ is_delayed: true })], [prof()])
+    expect(f.name).toBe('alice')
     expect(f.label).toContain('h survived')
     expect(f.label).toContain('delayed')
     expect(f.name).not.toContain('h survived')
@@ -53,104 +55,87 @@ describe('player features', () => {
   })
 
   it('marks delayed positions and says so in words, not only in style', () => {
-    const [f] = playerFeatures([pos({ is_delayed: true, is_rounded: true })], [prof()], 'character')
+    const [f] = playerFeatures([pos({ is_delayed: true, is_rounded: true })], [prof()])
     expect(f.delayed).toBe(true)
     expect(f.label).toContain('approximate position, delayed')
   })
 
   it('does not draw dead characters', () => {
-    expect(playerFeatures([pos()], [prof({ is_dead: true })], 'character')).toEqual([])
+    expect(playerFeatures([pos()], [prof({ is_dead: true })])).toEqual([])
   })
 
   it('does not draw an offline player even with a position row (an admin receives last-known rows)', () => {
-    expect(playerFeatures([pos()], [prof({ online: false })], 'character')).toEqual([])
+    expect(playerFeatures([pos()], [prof({ online: false })])).toEqual([])
   })
 
   it('draws an online player and skips the offline one beside them', () => {
     const out = playerFeatures(
       [pos(), pos({ username: 'bob' })],
       [prof(), prof({ username: 'bob', online: false })],
-      'character',
     )
     expect(out.map((f) => f.username)).toEqual(['alice'])
   })
 
   it('does not draw a position with no matching profile', () => {
-    expect(playerFeatures([pos({ username: 'bob' })], [], 'character')).toEqual([])
-    expect(playerFeatures([pos({ username: 'bob' })], [prof()], 'character')).toEqual([])
+    expect(playerFeatures([pos({ username: 'bob' })], [])).toEqual([])
+    expect(playerFeatures([pos({ username: 'bob' })], [prof()])).toEqual([])
   })
 
   it('an anonymous caller who is shown no rows gets no markers', () => {
-    expect(playerFeatures([], [prof()], 'character')).toEqual([])
+    expect(playerFeatures([], [prof()])).toEqual([])
   })
 
-  it('T44: account mode always shows the username, even with a display name set', () => {
-    const [f] = playerFeatures([pos()], [prof()], 'account')
+  it('always shows the username, even when the server row carries a display_name', () => {
+    const [f] = playerFeatures([pos()], [prof()])
     expect(f.name).toBe('alice')
-    expect(f.label).toBe('alice - 12 h survived')
+    expect(f.label).not.toContain('Alice W')
   })
 })
 
 describe('findablePlayers (T38)', () => {
   it('excludes an offline player even with a position row', () => {
-    const out = findablePlayers([pos()], [prof({ online: false })], 'character')
+    const out = findablePlayers([pos()], [prof({ online: false })])
     expect(out).toEqual([])
   })
 
   it('excludes a dead player', () => {
-    const out = findablePlayers([pos()], [prof({ is_dead: true })], 'character')
+    const out = findablePlayers([pos()], [prof({ is_dead: true })])
     expect(out).toEqual([])
   })
 
   it('excludes an online player with no position row', () => {
-    const out = findablePlayers([], [prof()], 'character')
+    const out = findablePlayers([], [prof()])
     expect(out).toEqual([])
   })
 
-  it('uses display_name, falling back to username only when there is none', () => {
-    const [withName] = findablePlayers([pos()], [prof()], 'character')
-    expect(withName.name).toBe('Alice W')
-    const [withoutName] = findablePlayers([pos({ username: 'bob' })], [prof({ username: 'bob', display_name: null })], 'character')
+  it('uses the username, never the display_name the server row carries', () => {
+    const [withName] = findablePlayers([pos()], [prof()])
+    expect(withName.name).toBe('alice')
+    const [withoutName] = findablePlayers([pos({ username: 'bob' })], [prof({ username: 'bob', display_name: null })])
     expect(withoutName.name).toBe('bob')
   })
 
-  it('sorts by name, case-insensitive', () => {
+  it('sorts by username, case-insensitive', () => {
     const out = findablePlayers(
-      [pos({ username: 'bob' }), pos({ username: 'alice' })],
-      [prof({ username: 'bob', display_name: 'zed' }), prof({ username: 'alice', display_name: 'Amy' })],
-      'character',
+      [pos({ username: 'bob' }), pos({ username: 'Alice' })],
+      [prof({ username: 'bob', display_name: 'zed' }), prof({ username: 'Alice', display_name: 'Amy' })],
     )
-    expect(out.map((p) => p.name)).toEqual(['Amy', 'zed'])
+    expect(out.map((p) => p.name)).toEqual(['Alice', 'bob'])
   })
 
-  it('numbers duplicate names, in a stable order by key', () => {
+  it('shared display names never add an ordinal: every name is a distinct username', () => {
     const out = findablePlayers(
       [pos({ username: 'zed' }), pos({ username: 'amy' })],
       [prof({ username: 'zed', display_name: 'Same Name' }), prof({ username: 'amy', display_name: 'Same Name' })],
-      'character',
-    )
-    // 'amy' sorts before 'zed' by key, so amy keeps the bare name and zed gets " (2)",
-    // regardless of the order the two rows were passed in.
-    expect(out.find((p) => p.key === 'amy')?.name).toBe('Same Name')
-    expect(out.find((p) => p.key === 'zed')?.name).toBe('Same Name (2)')
-  })
-
-  it('key never equals the displayed name unless there is no display name', () => {
-    const [f] = findablePlayers([pos()], [prof()], 'character')
-    expect(f.key).toBe('alice')
-    expect(f.key).not.toBe(f.name)
-    const [g] = findablePlayers([pos({ username: 'bob' })], [prof({ username: 'bob', display_name: null })], 'character')
-    expect(g.key).toBe(g.name)
-  })
-
-  it('T44: account mode shows the username and never adds an ordinal, even with a shared display name', () => {
-    const out = findablePlayers(
-      [pos({ username: 'zed' }), pos({ username: 'amy' })],
-      [prof({ username: 'zed', display_name: 'Same Name' }), prof({ username: 'amy', display_name: 'Same Name' })],
-      'account',
     )
     expect(out.find((p) => p.key === 'amy')?.name).toBe('amy')
     expect(out.find((p) => p.key === 'zed')?.name).toBe('zed')
+  })
+
+  it('key equals the displayed name: the username', () => {
+    const [f] = findablePlayers([pos()], [prof()])
+    expect(f.key).toBe('alice')
+    expect(f.key).toBe(f.name)
   })
 })
 
@@ -161,8 +146,6 @@ describe('vehicles, safehouses, zones', () => {
         { server_id: 's', vehicle_id: 1, script_name: 'Base.CarTaxi', x: 5, y: 6, z: 0, t: null, driver_username: 'alice' },
         { server_id: 's', vehicle_id: 2, script_name: null, x: 7, y: 8, z: 0, t: null, driver_username: null },
       ],
-      [],
-      'character',
     )
     expect(a.label).toBe('Car Taxi - driver alice')
     expect(a.latlng).toEqual([6, 5])
@@ -172,67 +155,54 @@ describe('vehicles, safehouses, zones', () => {
   it('T34: the public surface has driver_username null and never prints a driver', () => {
     const [v] = vehicleFeatures(
       [{ server_id: 's', vehicle_id: 3, script_name: 'Base.PickUpVan', x: 1, y: 2, z: 0, t: null, driver_username: null }],
-      [],
-      'character',
     )
     expect(v.label).toBe('Pick Up Van')
     expect(v.label).not.toContain('driver')
   })
 
-  it('T44: the driver line resolves through profiles the same way a player name does', () => {
+  it('the driver line is the username as it came', () => {
     const vehicles = [{ server_id: 's', vehicle_id: 1, script_name: 'Base.CarTaxi', x: 5, y: 6, z: 0, t: null, driver_username: 'alice' }]
-    const [character] = vehicleFeatures(vehicles, [prof()], 'character')
-    expect(character.label).toBe('Car Taxi - driver Alice W')
-    const [account] = vehicleFeatures(vehicles, [prof()], 'account')
-    expect(account.label).toBe('Car Taxi - driver alice')
-    // No matching profile: falls back to the raw username in either mode.
-    const [noProfile] = vehicleFeatures(vehicles, [], 'character')
-    expect(noProfile.label).toBe('Car Taxi - driver alice')
+    const [v] = vehicleFeatures(vehicles)
+    expect(v.label).toBe('Car Taxi - driver alice')
   })
 
   describe('claimed cars (migration 028)', () => {
     const car = { server_id: 's', vehicle_id: 7, script_name: 'Base.CarTaxi', x: 5, y: 6, z: 0, t: null, driver_username: null }
 
     it('a claimed car reads "<car> - claimed by <owner>" and is marked claimed', () => {
-      const [v] = vehicleFeatures([{ ...car, claimed_by: 'alice' }], [], 'character')
+      const [v] = vehicleFeatures([{ ...car, claimed_by: 'alice' }])
       expect(v.label).toBe('Car Taxi - claimed by alice')
       expect(v.claimed).toBe(true)
     })
 
-    it('the owner follows the name mode like a safehouse owner', () => {
-      const claimed = [{ ...car, claimed_by: 'alice' }]
-      expect(vehicleFeatures(claimed, [prof()], 'character')[0].label).toBe('Car Taxi - claimed by Alice W')
-      expect(vehicleFeatures(claimed, [prof()], 'account')[0].label).toBe('Car Taxi - claimed by alice')
-    })
-
     it('the key prefers sql_id and falls back to vehicle_id', () => {
-      const [a, b] = vehicleFeatures([{ ...car, sql_id: 4242 }, { ...car, vehicle_id: 8 }], [], 'character')
+      const [a, b] = vehicleFeatures([{ ...car, sql_id: 4242 }, { ...car, vehicle_id: 8 }])
       expect(a.key).toBe('s/q4242')
       expect(b.key).toBe('s/i8')
     })
 
     it('a vehicle_id equal to another car\'s sql_id does not collide: both are drawn and both survive the merge', () => {
       const cars = [{ ...car, vehicle_id: 5, sql_id: 77 }, { ...car, vehicle_id: 77, sql_id: null, x: 9 }]
-      const features = vehicleFeatures(cars, [], 'character')
+      const features = vehicleFeatures(cars)
       expect(new Set(features.map((f) => f.key)).size).toBe(2)
       expect(mergeByKey(cars.slice(0, 1), cars.slice(1), vehicleKey)).toHaveLength(2)
     })
 
     it('a from_ledger car is marked and says "last seen here"', () => {
-      const [v] = vehicleFeatures([{ ...car, vehicle_id: -3, claimed_by: 'alice', from_ledger: true }], [], 'character')
+      const [v] = vehicleFeatures([{ ...car, vehicle_id: -3, claimed_by: 'alice', from_ledger: true }])
       expect(v.ledger).toBe(true)
       expect(v.label).toBe('Car Taxi - claimed by alice - last seen here')
     })
 
     it('an admin row with claimed_at adds the date to the claim, and the driver still shows', () => {
       const iso = '2026-09-20T10:00:00Z'
-      const [v] = vehicleFeatures([{ ...car, claimed_by: 'alice', claimed_at: iso, driver_username: 'bob' }], [], 'account')
+      const [v] = vehicleFeatures([{ ...car, claimed_by: 'alice', claimed_at: iso, driver_username: 'bob' }])
       const date = new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' })
       expect(v.label).toBe(`Car Taxi - claimed by alice since ${date} - driver bob`)
     })
 
     it('an unclaimed car has no claimed text and is not marked', () => {
-      const [v] = vehicleFeatures([{ ...car, claimed_by: null, sql_id: null, from_ledger: false }], [], 'character')
+      const [v] = vehicleFeatures([{ ...car, claimed_by: null, sql_id: null, from_ledger: false }])
       expect(v.label).toBe('Car Taxi')
       expect(v.label).not.toContain('claimed')
       expect(v.claimed).toBe(false)
@@ -241,20 +211,14 @@ describe('vehicles, safehouses, zones', () => {
   })
 
   it('safehouse rectangle runs from (x,y) to (x+w,y+h) as [y,x] pairs', () => {
-    const [s] = safehouseFeatures([{ server_id: 's', id: 'a', x: 10, y: 20, w: 5, h: 7, owner: 'bob', title: null }], [], 'character')
+    const [s] = safehouseFeatures([{ server_id: 's', id: 'a', x: 10, y: 20, w: 5, h: 7, owner: 'bob', title: null }])
     expect(s.bounds).toEqual([[20, 10], [27, 15]])
     expect(s.label).toBe('Safehouse - owner bob')
   })
 
-  it('T44: the safehouse owner line resolves through profiles the same way a player name does', () => {
+  it('the safehouse owner line is the username as it came', () => {
     const houses = [{ server_id: 's', id: 'a', x: 10, y: 20, w: 5, h: 7, owner: 'alice', title: null }]
-    const [character] = safehouseFeatures(houses, [prof()], 'character')
-    expect(character.label).toBe('Safehouse - owner Alice W')
-    const [account] = safehouseFeatures(houses, [prof()], 'account')
-    expect(account.label).toBe('Safehouse - owner alice')
-    // No matching profile: falls back to the raw username in either mode.
-    const [noProfile] = safehouseFeatures(houses, [], 'account')
-    expect(noProfile.label).toBe('Safehouse - owner alice')
+    expect(safehouseFeatures(houses)[0].label).toBe('Safehouse - owner alice')
   })
 
   it('zone corners are ordered, and a zone without a second corner is a point', () => {

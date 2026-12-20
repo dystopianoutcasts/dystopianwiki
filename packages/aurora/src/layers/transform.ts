@@ -5,15 +5,6 @@ import { binCentre } from '../map/coords'
 import type { Death, HealthSample, MapObject, NpcGroup, NpcOutpost, PlayerPublic, Safehouse, Vehicle, VisiblePosition, Zone, ZombieCell } from '../data/types'
 import { vehicleKey } from '../data/live'
 import { vehicleDisplayName } from '../data/vehicleNames'
-import type { NameMode } from '../state/nameMode'
-
-/** T44: usernames are intentionally public (owner decision, reversing T27); every
- * visitor may switch what is shown. `account` always shows the username; `character`
- * shows the display name and falls back to the username only when there is none - the
- * one fallback is not a third mode, it applies inside `character` regardless of storage. */
-function pickName(mode: NameMode, displayName: string | null | undefined, username: string): string {
-  return mode === 'account' ? username : displayName || username
-}
 
 export interface PlayerFeature {
   key: string
@@ -30,13 +21,13 @@ export interface PlayerFeature {
 /** Positions joined to profiles. Only online, living characters are drawn: an admin also
  * receives last-known rows for everyone offline (aurora.player_positions keeps them), and a position
  * with no matching profile cannot be shown to be online. Same online test as the roster. */
-export function playerFeatures(positions: VisiblePosition[], profiles: PlayerPublic[], mode: NameMode): PlayerFeature[] {
+export function playerFeatures(positions: VisiblePosition[], profiles: PlayerPublic[]): PlayerFeature[] {
   const byName = new Map(profiles.map((p) => [p.username, p]))
   const out: PlayerFeature[] = []
   for (const pos of positions) {
     const profile = byName.get(pos.username)
     if (!profile || !profile.online || profile.is_dead) continue
-    const name = pickName(mode, profile.display_name, pos.username)
+    const name = pos.username
     const parts = [name]
     if (profile.hours_survived != null) parts.push(`${Math.floor(profile.hours_survived)} h survived`)
     if (pos.is_delayed) parts.push('approximate position, delayed')
@@ -54,7 +45,7 @@ export function playerFeatures(positions: VisiblePosition[], profiles: PlayerPub
 
 export interface FindablePlayer {
   /** Opaque identifier for the control's own bookkeeping - never rendered. The username
-   * (stable, unique per (server_id, username), unaffected by `mode`). */
+   * (stable, unique per (server_id, username)). */
   key: string
   name: string
   x: number
@@ -66,14 +57,12 @@ export interface FindablePlayer {
  * datasets `playerFeatures` already has (`profiles.data`, `positions.data`) - no new
  * query. A player can be online with no position row (VISIBILITY.md: a position is only
  * ever written for a live, tracked character); such a player cannot be found on the map
- * and is not offered here, same as `playerFeatures` never draws one. Two characters can
- * share a display name, so a duplicate gets " (2)", " (3)" appended - assigned in a
- * stable order by `key` (not raw input order, which is not guaranteed stable) so the
- * numbering does not flap between refreshes while both stay online. Usernames are unique
- * per profile, so in `account` mode (T44) this grouping never finds a collision and no
- * ordinal ever appears - the same code path handles both, nothing is special-cased.
+ * and is not offered here, same as `playerFeatures` never draws one. Names are usernames only
+ * (owner decision 2026-12-19). A duplicate would get " (2)", " (3)" appended, assigned in a
+ * stable order by `key`; usernames are unique per profile, so no ordinal ever appears, but
+ * the code path is kept in case two rows ever share a name.
  */
-export function findablePlayers(positions: VisiblePosition[], profiles: PlayerPublic[], mode: NameMode): FindablePlayer[] {
+export function findablePlayers(positions: VisiblePosition[], profiles: PlayerPublic[]): FindablePlayer[] {
   const posByUsername = new Map(positions.map((p) => [p.username, p]))
   type Candidate = { key: string; baseName: string; x: number; y: number }
   const candidates: Candidate[] = []
@@ -81,7 +70,7 @@ export function findablePlayers(positions: VisiblePosition[], profiles: PlayerPu
     if (!profile.online || profile.is_dead) continue
     const pos = posByUsername.get(profile.username)
     if (!pos) continue
-    candidates.push({ key: profile.username, baseName: pickName(mode, profile.display_name, profile.username), x: pos.x, y: pos.y })
+    candidates.push({ key: profile.username, baseName: profile.username, x: pos.x, y: pos.y })
   }
 
   const byName = new Map<string, Candidate[]>()
@@ -119,18 +108,17 @@ export interface VehicleFeature {
 }
 
 /** `driver_username` is already `null` for a public (signed-out) caller
- * (`data/queries.ts` `fetchVehiclesPublic`) - that admin-only gate is unrelated to T44
- * and unchanged here; `mode` only changes how an already-visible driver name reads.
+ * (`data/queries.ts` `fetchVehiclesPublic`); that admin-only gate is unchanged. Names are
+ * usernames only (owner decision 2026-12-19).
  *
  * A claim's owner (`claimed_by`) is shown to everyone, like a safehouse owner (owner
- * decision), and reads through `pickName` the same way. The key prefers `sql_id`, the
+ * decision), and reads as a username the same way. The key prefers `sql_id`, the
  * car's persistent id, so a marker does not jump when a restart renumbers `vehicle_id`
  * (which is also negative for a ledger-only car, so it is never a game id). */
-export function vehicleFeatures(vehicles: Vehicle[], profiles: PlayerPublic[], mode: NameMode, names: ReadonlyMap<string, string> = new Map()): VehicleFeature[] {
-  const byUsername = new Map(profiles.map((p) => [p.username, p]))
+export function vehicleFeatures(vehicles: Vehicle[], names: ReadonlyMap<string, string> = new Map()): VehicleFeature[] {
   return vehicles.map((v) => {
-    const driver = v.driver_username ? pickName(mode, byUsername.get(v.driver_username)?.display_name, v.driver_username) : null
-    const owner = v.claimed_by ? pickName(mode, byUsername.get(v.claimed_by)?.display_name, v.claimed_by) : null
+    const driver = v.driver_username || null
+    const owner = v.claimed_by || null
     const ledger = v.from_ledger === true
     // Admin rows only (the RPC): the public view carries no claim date.
     const since = owner && v.claimed_at ? shortDate(v.claimed_at) : null
@@ -154,8 +142,8 @@ export function vehicleFeatures(vehicles: Vehicle[], profiles: PlayerPublic[], m
 /** T72: the cars the signed-in viewer is watching for (data/vehicleCatalog.ts matchWatched), drawn
  * in their own layer. The tooltip and accessible name start "Watching for: " and keep every part
  * the ordinary car label has. */
-export function watchedVehicleFeatures(matches: Vehicle[], profiles: PlayerPublic[], mode: NameMode, names: ReadonlyMap<string, string> = new Map()): VehicleFeature[] {
-  return vehicleFeatures(matches, profiles, mode, names).map((f) => ({ ...f, label: `Watching for: ${f.label}` }))
+export function watchedVehicleFeatures(matches: Vehicle[], names: ReadonlyMap<string, string> = new Map()): VehicleFeature[] {
+  return vehicleFeatures(matches, names).map((f) => ({ ...f, label: `Watching for: ${f.label}` }))
 }
 
 export interface RectFeature {
@@ -165,14 +153,11 @@ export interface RectFeature {
   bounds: [[number, number], [number, number]]
 }
 
-/** `owner` is a login username (the ingest fills it directly); `mode` picks how it reads,
- * same choice as a player's own name. No matching profile falls back to the raw username
- * in either mode - that is what "no display name" already means inside `pickName`, not a
- * third mode. */
-export function safehouseFeatures(list: Safehouse[], profiles: PlayerPublic[], mode: NameMode): RectFeature[] {
-  const byUsername = new Map(profiles.map((p) => [p.username, p]))
+/** `owner` is a login username (the ingest fills it directly), shown as it is (usernames
+ * only, owner decision 2026-12-19). */
+export function safehouseFeatures(list: Safehouse[]): RectFeature[] {
   return list.map((s) => {
-    const owner = s.owner ? pickName(mode, byUsername.get(s.owner)?.display_name, s.owner) : null
+    const owner = s.owner || null
     return {
       key: `${s.server_id}/${s.id}`,
       label: [s.title || 'Safehouse', owner ? `owner ${owner}` : null].filter(Boolean).join(' - '),
@@ -473,10 +458,9 @@ export function latestDeaths(list: Death[]): { latest: Death[]; counts: Map<stri
   return { latest: [...best.values()].map((b) => b.row), counts }
 }
 
-/** Death markers. Names go through `pickName` and the profiles like every other player name. "died N times"
+/** Death markers. Names are usernames, like every other player name on the map. "died N times"
  * is for an admin only, and only from two deaths up; the public never learns more than the latest. */
-export function deathFeatures(list: Death[], profiles: PlayerPublic[], mode: NameMode, isAdmin: boolean, now: number = Date.now()): DeathFeature[] {
-  const byUsername = new Map(profiles.map((p) => [p.username, p]))
+export function deathFeatures(list: Death[], isAdmin: boolean, now: number = Date.now()): DeathFeature[] {
   const { latest, counts } = latestDeaths(list)
   return latest.map((d) => {
     const key = `death/${d.server_id}/${d.username}`
@@ -484,7 +468,7 @@ export function deathFeatures(list: Death[], profiles: PlayerPublic[], mode: Nam
     return {
       key,
       label: [
-        `${pickName(mode, byUsername.get(d.username)?.display_name, d.username)} died here`,
+        `${d.username} died here`,
         Number.isNaN(Date.parse(d.t)) ? null : describeAgeWords(d.t, now),
         d.hours_survived != null ? `survived ${Math.floor(d.hours_survived)} h` : null,
         isAdmin && times > 1 ? `died ${times} times` : null,

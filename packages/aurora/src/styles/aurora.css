@@ -211,9 +211,6 @@ fieldset.panel legend { padding: 0 4px; font-weight: 600; }
 .key-swatch .aurora-area-label { position: static; }
 .key-ramp { display: block; width: 36px; height: 12px; border-radius: 3px; }
 
-.name-mode label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.name-mode input { width: 22px; height: 22px; }
-
 .street-search label { display: block; font-weight: 600; margin-bottom: 6px; }
 .street-search input {
   width: 100%; min-height: 44px; padding: 0 10px; box-sizing: border-box;

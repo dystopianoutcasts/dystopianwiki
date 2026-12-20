@@ -7,7 +7,8 @@
  *     kills:    [{ rank, username, display_name, live, total, alive, online }],
  *     deaths:   [{ rank, username, display_name, deaths, alive, online }],
  *     survival: [{ rank, username, display_name, hours, alive, online }] }
- * Here every key is optional all the same: a row that fails is dropped, never the board.
+ * display_name is still sent but ignored: the site shows usernames only (owner decision
+ * 2026-12-19). Here every key is optional all the same: a row that fails is dropped, never the board.
  *
  * The values are drawn as DystopianQoL's in-game window draws them
  * (client/DQOL_Leaderboard_Window.lua, tabValue and formatSurvival), so the site and the
@@ -19,7 +20,6 @@
  */
 import { isMissingFunction, type RpcCall } from './homeSummaryRpc'
 import { CURRENT_SEASON } from './season'
-import { shownName, type NameMode } from './nameMode'
 
 /** The function name: auroraClient.rpc('leaderboard', { p_server, p_limit }). */
 export const LEADERBOARD_FN = 'leaderboard'
@@ -50,7 +50,6 @@ export type BoardSource = 'mod' | 'aurora'
 interface RowBase {
   rank: number
   username: string
-  displayName: string | null
   alive: boolean
   online: boolean
 }
@@ -92,7 +91,7 @@ function base(v: Record<string, unknown>): RowBase | null {
   const username = str(v.username)
   const rank = count(v.rank)
   if (username === null || rank === null) return null
-  return { rank, username, displayName: str(v.display_name), alive: v.alive === true, online: v.online === true }
+  return { rank, username, alive: v.alive === true, online: v.online === true }
 }
 
 function parseKills(v: unknown): KillsRow | null {
@@ -215,13 +214,13 @@ function medal(rank: number): DisplayRow['medal'] {
   return rank === 1 || rank === 2 || rank === 3 ? MEDALS[rank] : null
 }
 
-function display(row: RowBase, value: string, mode: NameMode, i: number): DisplayRow {
+function display(row: RowBase, value: string, i: number): DisplayRow {
   return {
     key: `${row.rank}-${row.username}-${i}`,
     rank: row.rank,
     medal: medal(row.rank),
     rankText: ordinal(row.rank),
-    name: shownName(row, mode),
+    name: row.username,
     value,
   }
 }
@@ -231,12 +230,12 @@ function display(row: RowBase, value: string, mode: NameMode, i: number): Displa
  * them; Kills is re-ranked by the current life). Zero rows stay and read "0" (or "0h").
  * How many are drawn before "Show all N" is the view's business (visibleRows).
  */
-export function tabRows(data: Leaderboard | null, tab: TabId, mode: NameMode): DisplayRow[] {
+export function tabRows(data: Leaderboard | null, tab: TabId): DisplayRow[] {
   if (!data) return []
-  if (tab === 'kills') return currentLifeKills(data.kills, data.source).map((r, i) => display(r, formatCount(r.live), mode, i))
-  if (tab === 'alltime') return data.kills.map((r, i) => display(r, formatCount(r.total), mode, i))
-  if (tab === 'deaths') return data.deaths.map((r, i) => display(r, formatCount(r.deaths), mode, i))
-  return data.survival.map((r, i) => display(r, survivalValue(r.hours), mode, i))
+  if (tab === 'kills') return currentLifeKills(data.kills, data.source).map((r, i) => display(r, formatCount(r.live), i))
+  if (tab === 'alltime') return data.kills.map((r, i) => display(r, formatCount(r.total), i))
+  if (tab === 'deaths') return data.deaths.map((r, i) => display(r, formatCount(r.deaths), i))
+  return data.survival.map((r, i) => display(r, survivalValue(r.hours), i))
 }
 
 /** The rows drawn: the first LEADERBOARD_LIMIT while folded, every row once expanded. */

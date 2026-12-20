@@ -1,41 +1,9 @@
-import { shownName, type NameMode } from '../../lib/nameMode';
 import type { MapDot, NoDotReason, OnlinePlayer } from '../../lib/serverNowDots';
 
-// "Who is on now" under the home page counters (ServerNow.tsx): the heading, the
-// Survivor name / Username switch beside it (T62), and every online player (T77): a
+// "Who is on now" under the home page counters (ServerNow.tsx): the heading and every
+// online player (T77), shown by username only (owner decision 2026-12-19): a
 // button that centres the map when they have a dot, plain text with the reason when
-// they do not (dead, or no visible position). The heading carries the count. No hooks, so it renders in a test; ServerNow owns the mode
-// and saves it (lib/nameMode.ts, the same localStorage key as the live map).
-//
-// The switch is a radio pair in a fieldset, the same pattern as the map's
-// NameModeToggle. Labels are the owner's words ("Survivor name", "Username"); the
-// map says "Character names" and "Account usernames".
-
-const MODES: { mode: NameMode; label: string }[] = [
-  { mode: 'character', label: 'Survivor name' },
-  { mode: 'account', label: 'Username' },
-];
-
-export function NameModeSwitch({ mode, onChange }: { mode: NameMode; onChange: (mode: NameMode) => void }) {
-  return (
-    <fieldset className="home-namemode">
-      <legend className="sr-only">Show names as</legend>
-      {MODES.map((m) => (
-        <label key={m.mode} className="home-namemode__option">
-          <input
-            type="radio"
-            className="home-namemode__input"
-            name="home-name-mode"
-            value={m.mode}
-            checked={mode === m.mode}
-            onChange={() => onChange(m.mode)}
-          />
-          <span className="home-namemode__text">{m.label}</span>
-        </label>
-      ))}
-    </fieldset>
-  );
-}
+// they do not (dead, or no visible position). The heading carries the count. No hooks, so it renders in a test.
 
 /** Secondary text for a listed player who has no dot (T77). Words, not a colour. */
 export const NO_DOT_TEXT: Record<NoDotReason, string> = {
@@ -43,34 +11,28 @@ export const NO_DOT_TEXT: Record<NoDotReason, string> = {
   'no-position': '(no map position)',
 };
 
-/** The list in reading order: by the name being shown, so it reads alphabetically in
- * either mode (the map's "Online now" roster sorts the same way). */
-export function sortOnline(players: OnlinePlayer[], mode: NameMode): { player: OnlinePlayer; name: string }[] {
+/** The list in reading order: alphabetical by username (the map's "Online now" roster sorts the same way). */
+export function sortOnline(players: OnlinePlayer[]): { player: OnlinePlayer; name: string }[] {
   return players
-    .map((player) => ({ player, name: shownName(player, mode) }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.player.username.localeCompare(b.player.username));
+    .map((player) => ({ player, name: player.username }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function WhoIsOnNow({
   players,
-  mode,
-  onModeChange,
   onShow,
   emptyText,
 }: {
   /** Every online player (buildOnlineList), so the count matches the counter. */
   players: OnlinePlayer[];
-  mode: NameMode;
-  onModeChange: (mode: NameMode) => void;
   onShow: (dot: MapDot) => void;
   emptyText: string;
 }) {
-  const rows = sortOnline(players, mode);
+  const rows = sortOnline(players);
   return (
     <>
       <div className="home-onnow__head">
         <h3 className="home-onnow__title">Who is on now ({rows.length})</h3>
-        <NameModeSwitch mode={mode} onChange={onModeChange} />
       </div>
       {rows.length > 0 ? (
         <ul className="home-onnow__list">

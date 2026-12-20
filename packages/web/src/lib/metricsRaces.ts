@@ -9,7 +9,6 @@
  * so every number is the same in every time zone; only the labels are Eastern.
  */
 import type { RpcCall } from './homeSummaryRpc'
-import { shownName, type NameMode } from './nameMode'
 
 export const METRICS_RACES_FN = 'metrics_races'
 
@@ -36,7 +35,6 @@ const HOUR_MS = 3600000
 
 export interface RaceTrack {
   username: string
-  displayName: string
   /** The race's number in each step (kills in the hour, minutes in the hour). */
   perStep: number[]
   /** The running total after each step. */
@@ -54,7 +52,6 @@ export interface Death {
 
 export interface LivesEntry {
   username: string
-  displayName: string
   isDead: boolean
   hoursSurvived: number
   /** Hours since the season start; null when not known. */
@@ -74,16 +71,6 @@ export interface RaceFeed {
   lives: LivesEntry[]
   /** play_sessions (the server logs) has rows: time played reaches back to the season start. */
   sessionsImported: boolean
-}
-
-/**
- * The feed with every player's shown name set from the Survivor name / Username switch
- * (lib/nameMode.ts, the same saved choice as the home page and the live map). Only
- * displayName changes; username stays the key, so a switch never reorders or restarts a race.
- */
-export function feedWithNames(feed: RaceFeed, mode: NameMode): RaceFeed {
-  const rename = <T extends { username: string; displayName: string }>(p: T): T => ({ ...p, displayName: shownName(p, mode) })
-  return { ...feed, kills: feed.kills.map(rename), time: feed.time.map(rename), lives: feed.lives.map(rename) }
 }
 
 function record(v: unknown): Record<string, unknown> | null {
@@ -126,8 +113,8 @@ export function lastActive(perStep: readonly number[]): number[] {
   })
 }
 
-export function makeTrack(username: string, displayName: string, perStep: number[]): RaceTrack {
-  return { username, displayName, perStep, cumulative: runningTotal(perStep), lastActiveStep: lastActive(perStep) }
+export function makeTrack(username: string, perStep: number[]): RaceTrack {
+  return { username, perStep, cumulative: runningTotal(perStep), lastActiveStep: lastActive(perStep) }
 }
 
 function parseTracks(list: unknown, length: number): RaceTrack[] {
@@ -136,8 +123,7 @@ function parseTracks(list: unknown, length: number): RaceTrack[] {
   for (const p of list) {
     const o = record(p)
     if (!o || typeof o.username !== 'string' || o.username === '') continue
-    const name = typeof o.display_name === 'string' && o.display_name ? o.display_name : o.username
-    tracks.push(makeTrack(o.username, name, expandSparse(o.series, length)))
+    tracks.push(makeTrack(o.username, expandSparse(o.series, length)))
   }
   return tracks
 }
@@ -175,7 +161,6 @@ export function parseRaces(raw: unknown): RaceFeed | null {
       const first = isoDate(o.first_seen)
       entries.push({
         username: o.username,
-        displayName: typeof o.display_name === 'string' && o.display_name ? o.display_name : o.username,
         isDead: o.is_dead === true,
         hoursSurvived: Math.max(0, finiteNumber(o.hours_survived) ?? 0),
         firstSeenHour: first ? (first.getTime() - seasonStart.getTime()) / HOUR_MS : null,
@@ -358,7 +343,7 @@ export function biggestThisStep(tracks: readonly RaceTrack[], step: number): { n
   let top: { name: string; amount: number } | null = null
   for (const t of tracks) {
     const n = t.perStep[step]
-    if (n > 0 && (!top || n > top.amount)) top = { name: t.displayName, amount: n }
+    if (n > 0 && (!top || n > top.amount)) top = { name: t.username, amount: n }
   }
   return top
 }
@@ -382,11 +367,11 @@ export function raceHeadline(
   bigHourVerb?: string,
 ): string {
   const who = lead.leader[step]
-  let line = who >= 0 ? `${tracks[who].displayName} leads with ${words.total(tracks[who], step)}.` : 'Nobody has scored yet.'
+  let line = who >= 0 ? `${tracks[who].username} leads with ${words.total(tracks[who], step)}.` : 'Nobody has scored yet.'
   const change = lead.lastChange[step]
   if (change >= 0 && step - change < 36 && lead.leader[change] >= 0 && lead.leader[change - 1] >= 0) {
     const clock = clockAtStep(seasonStart, change)
-    line = `${clock.shortDay}, ${clock.hourLabel}: ${tracks[lead.leader[change]].displayName} takes first place from ${tracks[lead.leader[change - 1]].displayName}.`
+    line = `${clock.shortDay}, ${clock.hourLabel}: ${tracks[lead.leader[change]].username} takes first place from ${tracks[lead.leader[change - 1]].username}.`
   }
   if (bigHourVerb) {
     const big = biggestThisStep(tracks, step)

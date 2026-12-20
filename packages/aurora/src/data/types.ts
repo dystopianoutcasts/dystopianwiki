@@ -4,7 +4,6 @@
 export interface PlayerPublic {
   server_id: string
   username: string
-  display_name: string | null
   last_seen: string | null
   online: boolean
   hours_survived: number | null

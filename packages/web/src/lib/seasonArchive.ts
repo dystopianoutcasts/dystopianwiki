@@ -55,13 +55,78 @@ function stripPosition<T extends { x: number | null; y: number | null }>(e: T | 
   return e === null ? null : { ...e, x: null, y: null }
 }
 
+/**
+ * Usernames only (owner, 2026-12-19). A saved file's record holders and longest survivors were
+ * written as the server then sent them: the survivor's name, else the username when the survivor
+ * name was blank. The same file's leaderboard rows carry both, so each saved name is read back as
+ * a username here. The candidates for a saved name are every player whose survivor name it is,
+ * plus a player whose username it is and whose survivor name was blank. Exactly one candidate
+ * gives the username; anything else leaves the name as saved (it is then most likely already the
+ * username of a player who is not on the board).
+ */
+export function archivedUsernames(leaderboard: unknown): (name: string) => string {
+  const candidates = new Map<string, Set<string>>()
+  const add = (name: string, username: string) => {
+    const key = name.trim()
+    const set = candidates.get(key) ?? new Set<string>()
+    set.add(username)
+    candidates.set(key, set)
+  }
+  if (isRecord(leaderboard)) {
+    for (const tab of ['kills', 'deaths', 'survival']) {
+      const rows = leaderboard[tab]
+      if (!Array.isArray(rows)) continue
+      for (const row of rows) {
+        if (!isRecord(row)) continue
+        const username = str(row.username)
+        if (username === null) continue
+        add(str(row.display_name) ?? username, username)
+      }
+    }
+  }
+  return (name: string) => {
+    const found = candidates.get(name.trim())
+    return found && found.size === 1 ? [...found][0] : name
+  }
+}
+
+function recordsByUsername(r: SeasonRecords, user: (name: string) => string): SeasonRecords {
+  const named = <T extends { name: string }>(e: T | null): T | null => (e === null ? null : { ...e, name: user(e.name) })
+  return {
+    ...r,
+    firstDeath: named(r.firstDeath),
+    firstKill: named(r.firstKill),
+    mostKillsSeason: named(r.mostKillsSeason),
+    mostKillsOneLife: named(r.mostKillsOneLife),
+    mostKillsAlive: named(r.mostKillsAlive),
+    longestLife: named(r.longestLife),
+    longestLifeAlive: named(r.longestLifeAlive),
+    mostSkillsOneLife: named(r.mostSkillsOneLife),
+    mostSkillsAlive: named(r.mostSkillsAlive),
+    // The faction's own name stays; only its owner is a player.
+    biggestFaction: r.biggestFaction && {
+      ...r.biggestFaction,
+      ownerName: r.biggestFaction.ownerName === null ? null : user(r.biggestFaction.ownerName),
+    },
+    mostDistanceDriven: named(r.mostDistanceDriven),
+    mostFishCaught: named(r.mostFishCaught),
+    mostAnimalsHunted: named(r.mostAnimalsHunted),
+    mostForagingFinds: named(r.mostForagingFinds),
+    mostTimePlayed: named(r.mostTimePlayed),
+    mostInjuriesHealed: named(r.mostInjuriesHealed),
+    everyTown: r.everyTown && { ...r.everyTown, finishers: r.everyTown.finishers.map((f) => ({ ...f, name: user(f.name) })) },
+  }
+}
+
 /** One season-<n>.json, or null when it is not one. */
 export function parseSeasonArchive(raw: unknown): SeasonArchive | null {
   if (!isRecord(raw)) return null
   const season = num(raw.season)
   if (season === null) return null
 
-  const records = parseSeasonRecords(raw.records)
+  const user = archivedUsernames(raw.leaderboard)
+  const parsedRecords = parseSeasonRecords(raw.records)
+  const records = parsedRecords && recordsByUsername(parsedRecords, user)
   const board = parseLeaderboard(raw.leaderboard)
 
   const longest: ArchivedSurvivor[] = []
@@ -70,7 +135,7 @@ export function parseSeasonArchive(raw: unknown): SeasonArchive | null {
       if (!isRecord(s)) continue
       const name = str(s.name)
       const hours = num(typeof s.hours === 'string' ? Number(s.hours) : s.hours)
-      if (name !== null && hours !== null) longest.push({ name, hours })
+      if (name !== null && hours !== null) longest.push({ name: user(name), hours })
     }
   }
 

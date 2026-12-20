@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Death, PlayerPublic } from '../data/types'
+import type { Death } from '../data/types'
 import { deathFeatures, describeAgeWords, latestDeaths } from './transform'
 
 const NOW = Date.parse('2026-10-02T12:00:00Z')
@@ -7,10 +7,6 @@ const HOUR = 3_600_000
 
 function death(over: Partial<Death> = {}): Death {
   return { server_id: 's', username: 'ann', x: 100, y: 200, z: 0, t: new Date(NOW - 3 * HOUR).toISOString(), hours_survived: 28.7, ...over }
-}
-
-function profile(username: string, display_name: string | null): PlayerPublic {
-  return { server_id: 's', username, display_name, last_seen: null, online: false, hours_survived: null, is_dead: null }
 }
 
 describe('latest death per player (admin rows hold every death)', () => {
@@ -35,30 +31,27 @@ describe('latest death per player (admin rows hold every death)', () => {
 
 describe('death marker label', () => {
   it('reads "<name> died here - <age> - survived N h", keyed per server and player, placed at [y, x]', () => {
-    const [f] = deathFeatures([death()], [], 'account', false, NOW)
+    const [f] = deathFeatures([death()], false, NOW)
     expect(f.label).toBe('ann died here - 3 hours ago - survived 28 h')
     expect(f.key).toBe('death/s/ann')
     expect(f.latlng).toEqual([200, 100])
   })
 
-  it('resolves the name like other player names: character mode shows the display name, account mode the username', () => {
-    const profiles = [profile('ann', 'Annie')]
-    expect(deathFeatures([death()], profiles, 'character', false, NOW)[0].label).toMatch(/^Annie died here/)
-    expect(deathFeatures([death()], profiles, 'account', false, NOW)[0].label).toMatch(/^ann died here/)
-    expect(deathFeatures([death()], [profile('ann', null)], 'character', false, NOW)[0].label).toMatch(/^ann died here/)
+  it('shows the username, never a character name (usernames only, owner decision 2026-12-19)', () => {
+    expect(deathFeatures([death({ username: 'ann99' })], false, NOW)[0].label).toMatch(/^ann99 died here/)
   })
 
   it('leaves out hours survived when unknown', () => {
-    expect(deathFeatures([death({ hours_survived: null })], [], 'account', false, NOW)[0].label).toBe('ann died here - 3 hours ago')
+    expect(deathFeatures([death({ hours_survived: null })], false, NOW)[0].label).toBe('ann died here - 3 hours ago')
   })
 
   it('says "died N times" for an admin from two deaths up, never for the public, and draws one marker per player', () => {
     const rows = [death(), death({ t: '2026-09-01T00:00:00Z' }), death({ t: '2026-08-01T00:00:00Z' })]
-    const admin = deathFeatures(rows, [], 'account', true, NOW)
+    const admin = deathFeatures(rows, true, NOW)
     expect(admin).toHaveLength(1)
     expect(admin[0].label).toBe('ann died here - 3 hours ago - survived 28 h - died 3 times')
-    expect(deathFeatures(rows, [], 'account', false, NOW)[0].label).not.toMatch(/times/)
-    expect(deathFeatures([death()], [], 'account', true, NOW)[0].label).not.toMatch(/times/)
+    expect(deathFeatures(rows, false, NOW)[0].label).not.toMatch(/times/)
+    expect(deathFeatures([death()], true, NOW)[0].label).not.toMatch(/times/)
   })
 })
 

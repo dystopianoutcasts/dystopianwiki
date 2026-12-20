@@ -47,7 +47,7 @@ export async function fetchVisibility(db: SupabaseClient): Promise<{ delayMinute
 export function fetchPlayerProfiles(db: SupabaseClient, serverId: string, since?: string): Promise<PlayerPublic[]> {
   const q = db
     .from('players_public')
-    .select('server_id,username,display_name,last_seen,online,hours_survived,is_dead')
+    .select('server_id,username,last_seen,online,hours_survived,is_dead')
     .eq('server_id', serverId)
   return rows<PlayerPublic>(since ? q.gt('last_seen', since) : q, 'players')
 }

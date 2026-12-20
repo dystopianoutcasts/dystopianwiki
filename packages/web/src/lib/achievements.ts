@@ -9,7 +9,6 @@
  */
 import { relativeTime } from './leaderboard'
 import { isMissingFunction, type RpcCall } from './homeSummaryRpc'
-import { shownName, type NameMode } from './nameMode'
 
 export const ACHIEVEMENT_COUNTS_FN = 'achievement_counts'
 export const ACHIEVEMENTS_LATEST_FN = 'achievements_latest'
@@ -35,8 +34,6 @@ export interface AchievementCounts {
 
 export interface AchievementItem {
   username: string
-  /** The survivor's name; null when the player has none. */
-  displayName: string | null
   awardId: string
   awardType: AwardType | null
   /** The award's name: the catalog's, else made from the id. Never empty. */
@@ -94,7 +91,6 @@ function parseItem(raw: unknown): AchievementItem | null {
   const type = (AWARD_TYPES as readonly string[]).includes(raw.award_type as string) ? (raw.award_type as AwardType) : null
   return {
     username,
-    displayName: text(raw.display_name),
     awardId,
     awardType: type,
     name: text(raw.name) ?? fallbackAwardName(awardId),
@@ -117,19 +113,19 @@ export function parseLatestAchievements(data: unknown): LatestAchievements | nul
 }
 
 /** The pieces of one row: who, what they unlocked and how long ago. */
-export function rowParts(item: AchievementItem, mode: NameMode, now: Date): { who: string; what: string; when: string } {
-  return { who: shownName(item, mode), what: item.name, when: relativeTime(item.at, now) }
+export function rowParts(item: AchievementItem, now: Date): { who: string; what: string; when: string } {
+  return { who: item.username, what: item.name, when: relativeTime(item.at, now) }
 }
 
 /** One row read as a sentence: "Fanare unlocked First Blood, 2 minutes ago". */
-export function rowText(item: AchievementItem, mode: NameMode, now: Date): string {
-  const { who, what, when } = rowParts(item, mode, now)
+export function rowText(item: AchievementItem, now: Date): string {
+  const { who, what, when } = rowParts(item, now)
   return `${who} unlocked ${what}, ${when}`
 }
 
 /** What a screen reader hears for a new arrival: "Fanare unlocked First Blood". */
-export function arrivalText(item: AchievementItem, mode: NameMode): string {
-  return `${shownName(item, mode)} unlocked ${item.name}`
+export function arrivalText(item: AchievementItem): string {
+  return `${item.username} unlocked ${item.name}`
 }
 
 /**

@@ -72,10 +72,10 @@ test('parseLatestAchievements reads items newest first, with fallback names', ()
   assert.ok(parsed)
   assert.equal(parsed.worldSeq, 2)
   assert.deepEqual(
-    parsed.items.map((i) => [i.username, i.displayName, i.name, i.awardType, i.key]),
+    parsed.items.map((i) => [i.username, i.name, i.awardType, i.key]),
     [
-      ['Fanare', 'Fan', 'Combat Tier 2', 'tier', 'Fanare:combat:2'],
-      ['older', null, 'First Blood', 'rung', 'older:combat_kills_1'],
+      ['Fanare', 'Combat Tier 2', 'tier', 'Fanare:combat:2'],
+      ['older', 'First Blood', 'rung', 'older:combat_kills_1'],
     ],
   )
 })
@@ -102,24 +102,23 @@ test('fallbackAwardName makes a readable name from an id', () => {
 
 // ---- row text ---------------------------------------------------------------------
 
-test('rowText, rowParts and arrivalText follow the name mode and say how long ago', () => {
+test('rowText, rowParts and arrivalText show the username only and say how long ago', () => {
+  // The server row carries display_name 'Fanare'; it is ignored (owner decision 2026-12-19).
   const item = parseLatestAchievements({ items: [raw('fanare99', 'combat_kills_1', 2, { name: 'First Blood', display_name: 'Fanare' })] })!.items[0]
-  assert.deepEqual(rowParts(item, 'character', NOW), { who: 'Fanare', what: 'First Blood', when: '2 minutes ago' })
-  assert.deepEqual(rowParts(item, 'account', NOW), { who: 'fanare99', what: 'First Blood', when: '2 minutes ago' })
-  assert.equal(rowText(item, 'character', NOW), 'Fanare unlocked First Blood, 2 minutes ago')
-  assert.equal(rowText(item, 'account', NOW), 'fanare99 unlocked First Blood, 2 minutes ago')
-  assert.equal(arrivalText(item, 'character'), 'Fanare unlocked First Blood')
-  // A player with no survivor name shows the username in either mode.
+  assert.deepEqual(rowParts(item, NOW), { who: 'fanare99', what: 'First Blood', when: '2 minutes ago' })
+  assert.equal(rowText(item, NOW), 'fanare99 unlocked First Blood, 2 minutes ago')
+  assert.equal(arrivalText(item), 'fanare99 unlocked First Blood')
+  assert.equal('displayName' in item, false)
   const plain = parseLatestAchievements({ items: [raw('rax', 'a_b', 0.2)] })!.items[0]
-  assert.equal(rowText(plain, 'character', NOW), 'rax unlocked A B, just now')
+  assert.equal(rowText(plain, NOW), 'rax unlocked A B, just now')
   const hour = parseLatestAchievements({ items: [raw('rax', 'a_b', 61)] })!.items[0]
-  assert.equal(rowParts(hour, 'account', NOW).when, '1 hour ago')
+  assert.equal(rowParts(hour, NOW).when, '1 hour ago')
 })
 
 test('text is carried as data: markup in a name stays text, never HTML', () => {
   const evil = parseLatestAchievements({ items: [raw('<img src=x onerror=alert(1)>', 'a', 1, { name: '<b>Boom</b>' })] })!.items[0]
   const html = staticMarkup(
-    LatestAchievementsView({ titleId: 't', items: [evil], mode: 'account', now: NOW, loading: false, failed: false, announcement: '' }),
+    LatestAchievementsView({ titleId: 't', items: [evil], now: NOW, loading: false, failed: false, announcement: '' }),
   )
   assert.ok(!html.includes('<img'), html)
   assert.ok(!html.includes('<b>Boom'), html)
@@ -150,7 +149,6 @@ function view(props: Partial<Parameters<typeof LatestAchievementsView>[0]>): str
     LatestAchievementsView({
       titleId: 't',
       items: null,
-      mode: 'character',
       now: NOW,
       loading: false,
       failed: false,

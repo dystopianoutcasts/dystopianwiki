@@ -74,9 +74,9 @@ test('per day and per hour of the day use the Eastern clock; Nov 1 has 25 hours'
 function tracks(): RaceTrack[] {
   // A: 5 at step 1, 1 at step 4.  B: 3 at step 2, 4 at step 3.  C: nothing.
   return [
-    makeTrack('a', 'Alpha', [0, 5, 0, 0, 1, 0]),
-    makeTrack('b', 'Bravo', [0, 0, 3, 4, 0, 0]),
-    makeTrack('c', 'Charlie', [0, 0, 0, 0, 0, 0]),
+    makeTrack('Alpha', [0, 5, 0, 0, 1, 0]),
+    makeTrack('Bravo', [0, 0, 3, 4, 0, 0]),
+    makeTrack('Charlie', [0, 0, 0, 0, 0, 0]),
   ]
 }
 
@@ -91,7 +91,7 @@ test('standings, leader and the last lead change', () => {
 })
 
 test('the first player to score is not a lead change; a tie keeps the earlier player', () => {
-  const t = [makeTrack('a', 'Alpha', [0, 2, 0]), makeTrack('b', 'Bravo', [0, 2, 1])]
+  const t = [makeTrack('Alpha', [0, 2, 0]), makeTrack('Bravo', [0, 2, 1])]
   const lead = leadership(t, 2)
   assert.deepEqual(lead.leader, [-1, 0, 1])
   assert.deepEqual(lead.lastChange, [-1, -1, 2])
@@ -110,15 +110,15 @@ test('the headline names a lead change, otherwise who leads', () => {
 
 test('a lead change is named for 36 steps, then the headline goes back to who leads', () => {
   const per = new Array<number>(60).fill(0)
-  const a = makeTrack('a', 'Alpha', per.map((_, i) => (i === 1 ? 5 : 0)))
-  const b = makeTrack('b', 'Bravo', per.map((_, i) => (i === 2 ? 9 : 0)))
+  const a = makeTrack('Alpha', per.map((_, i) => (i === 1 ? 5 : 0)))
+  const b = makeTrack('Bravo', per.map((_, i) => (i === 2 ? 9 : 0)))
   const lead = leadership([a, b], 59)
   assert.match(raceHeadline([a, b], lead, 2 + 35, START, words), /takes first place from Alpha/)
   assert.equal(raceHeadline([a, b], lead, 2 + 36, START, words), 'Bravo leads with 9 kills.')
 })
 
 test('an hour of 250 kills or more is called out in front', () => {
-  const big = [makeTrack('a', 'Alpha', [0, 300, 0]), makeTrack('b', 'Bravo', [10, 0, 0])]
+  const big = [makeTrack('Alpha', [0, 300, 0]), makeTrack('Bravo', [10, 0, 0])]
   const lead = leadership(big, 2)
   assert.equal(
     raceHeadline(big, lead, 1, START, words, 'kills'),
@@ -127,7 +127,7 @@ test('an hour of 250 kills or more is called out in front', () => {
   assert.equal(raceHeadline(big, lead, 1, START, words), 'Oct 2, 9 PM: Alpha takes first place from Bravo.')
   assert.deepEqual(biggestThisStep(big, 1), { name: 'Alpha', amount: 300 })
   assert.equal(biggestThisStep(big, 2), null)
-  const small = [makeTrack('a', 'Alpha', [0, 249, 0])]
+  const small = [makeTrack('Alpha', [0, 249, 0])]
   assert.doesNotMatch(raceHeadline(small, leadership(small, 2), 1, START, words, 'kills'), /in one hour/)
 })
 
@@ -138,7 +138,7 @@ test('a +N tag is held about 2.5 seconds at any speed, never under 3 steps, and 
   assert.equal(burstHoldSteps(2000), 3)
   const per = new Array<number>(21).fill(0)
   per[1] = 7
-  const t = makeTrack('a', 'Alpha', per)
+  const t = makeTrack('Alpha', per)
   assert.deepEqual(burstAt(t, 1, 160), { amount: 7, fade: 0 })
   assert.deepEqual(burstAt(t, 9, 160), { amount: 7, fade: 8 / 16 })
   assert.equal(burstAt(t, 17, 160), null)
@@ -147,7 +147,6 @@ test('a +N tag is held about 2.5 seconds at any speed, never under 3 steps, and 
 
 const entry = (over: Partial<LivesEntry>): LivesEntry => ({
   username: 'p',
-  displayName: 'P',
   isDead: false,
   hoursSurvived: 48,
   firstSeenHour: 10,
@@ -243,6 +242,10 @@ test('the feed parses: steps from the season start to now, sparse series, lives 
   assert.deepEqual(feed.lives[0].deaths.map((d) => [d.atHour, d.survivedHours]), [[2, 4], [3, 6]])
   assert.equal(feed.lives[0].firstSeenHour, 1)
   assert.equal(feed.lives[0].hoursSurvived, 12.5)
+  // The server rows carry display_name 'Alpha'; the feed keeps the username only.
+  assert.equal(feed.kills[0].username, 'a')
+  assert.equal('displayName' in feed.kills[0], false)
+  assert.equal('displayName' in feed.lives[0], false)
 })
 
 test('an answer with no season start is not a feed; an empty feed has empty races', () => {

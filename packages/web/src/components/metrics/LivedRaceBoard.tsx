@@ -9,7 +9,6 @@ import { RACE_COLORS } from './BarRaceBoard'
 
 export interface LivedRow {
   username: string
-  displayName: string
   lives: Life[]
   state: LifeState
 }
@@ -61,7 +60,7 @@ export function LivedRaceBoard({
             }}
           >
             <span className="metrics-row__place">{s.alive ? rank + 1 : '-'}</span>
-            <span className="metrics-row__name">{row.displayName}</span>
+            <span className="metrics-row__name">{row.username}</span>
             <span className="metrics-row__track">
               {s.best > 0 ? <span className="metrics-row__best" title={`Best life so far: ${formatDaysSurvived(s.best)}`} /> : null}
               <span className="metrics-row__bar" />
