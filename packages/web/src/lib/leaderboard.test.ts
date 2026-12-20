@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import type { RpcResult } from './homeSummaryRpc'
+import { CURRENT_SEASON } from './season'
 import {
   LEADERBOARD_FETCH,
   LEADERBOARD_FN,
@@ -214,12 +215,10 @@ test('tab rows: each tab formats its value, ranks 1-3 get medals (ties share), n
   assert.equal(new Set(kills.map((r) => r.key)).size, kills.length)
 })
 
-test('title carries the season (world_seq)', () => {
+test('title carries CURRENT_SEASON, never world_seq', () => {
+  assert.equal(CURRENT_SEASON, 2)
+  assert.equal(boardTitle(), 'Season 2 leaderboard')
   assert.equal(boardTitle(1), 'Season 1 leaderboard')
-  assert.equal(boardTitle(12), 'Season 12 leaderboard')
-  assert.equal(boardTitle(null), 'Leaderboard')
-  assert.equal(boardTitle(undefined), 'Leaderboard')
-  assert.equal(boardTitle(parseLeaderboard(CONTRACT)?.worldSeq), 'Season 1 leaderboard')
 })
 
 test('source line: Aurora\'s own count, or the game\'s table with how long ago it was seen', () => {

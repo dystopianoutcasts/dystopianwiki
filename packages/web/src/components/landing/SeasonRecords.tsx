@@ -98,7 +98,7 @@ export function LiveSeasonRecords({ linkToRecords = true }: { linkToRecords?: bo
     <section className="home-section home-section--alt" aria-labelledby={titleId}>
       <div className="home-section__inner">
         <h2 className="home-section__title" id={titleId}>
-          {sectionTitle(records?.worldSeq)}
+          {sectionTitle()}
         </h2>
         <p className="home-section__lead">Records for the current season; a wipe starts a new one.</p>
         <AwardGrid cards={awardCards(records)} />

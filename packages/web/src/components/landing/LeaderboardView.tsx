@@ -182,7 +182,7 @@ export function LeaderboardView({
     <section className="home-section" aria-labelledby={titleId}>
       <div className="home-section__inner">
         <h2 className="home-section__title" id={titleId}>
-          {boardTitle(data?.worldSeq)}
+          {boardTitle()}
         </h2>
         <p className="home-section__lead">{LEAD_LINE}</p>
         {unavailable || (loading && data === null) ? (

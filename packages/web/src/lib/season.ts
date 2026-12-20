@@ -14,6 +14,14 @@ export const NEXT_SEASON = 2
 /** The season the server ran before it, whose records are frozen in data/seasons/. */
 export const PREVIOUS_SEASON = 1
 
+/**
+ * The season the site's headings name ("Season 2 records", "Season 2 leaderboard").
+ * Set by hand: change it only when the owner says to (owner, 2026-12-19). Never derive it
+ * from the server's world_seq, which counts every world the tracker has seen, test wipes
+ * and void worlds included (it was 22 at Season 2's launch).
+ */
+export const CURRENT_SEASON = 2
+
 /** Noon Eastern on Saturday, December 19, 2026 (owner, 2026-12-01). */
 export const SEASON_2_LAUNCH_ISO = '2026-12-19T17:00:00Z'
 export const SEASON_2_LAUNCH = new Date(SEASON_2_LAUNCH_ISO)

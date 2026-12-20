@@ -11,6 +11,7 @@
 import { formatHoursSurvived } from './homeSummary'
 import { isMissingFunction, type RpcCall } from './homeSummaryRpc'
 import { VEHICLES_FEATURE_ENABLED } from '../config/features'
+import { CURRENT_SEASON } from './season'
 
 /** The function name and its one argument: auroraClient.rpc('season_records', { p_server }). */
 export const SEASON_RECORDS_FN = 'season_records'
@@ -481,9 +482,9 @@ export function awardCards(r: SeasonRecords | null, opts: AwardOptions = {}): Aw
   return cards
 }
 
-/** "Season 3 records", or plain "Season records" when the season is not known. */
-export function sectionTitle(worldSeq: number | null | undefined): string {
-  return typeof worldSeq === 'number' && Number.isFinite(worldSeq) ? `Season ${worldSeq} records` : 'Season records'
+/** "Season 2 records": the season is CURRENT_SEASON, set by hand (never world_seq). */
+export function sectionTitle(season: number = CURRENT_SEASON): string {
+  return `Season ${season} records`
 }
 
 /** The "Visited every town" block's text (lib so the block and its test share it). */

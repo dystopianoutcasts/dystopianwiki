@@ -18,6 +18,7 @@
  * fallback inside the SQL function, so the site asks one function only.
  */
 import { isMissingFunction, type RpcCall } from './homeSummaryRpc'
+import { CURRENT_SEASON } from './season'
 import { shownName, type NameMode } from './nameMode'
 
 /** The function name: auroraClient.rpc('leaderboard', { p_server, p_limit }). */
@@ -277,9 +278,9 @@ export const EMPTY_LINES: Record<TabId, string> = {
 export const UNAVAILABLE_LINE = 'The leaderboard starts counting when the season tracker goes live.'
 export const LOADING_LINE = 'Loading the leaderboard.'
 
-/** "Season 3 leaderboard", or plain "Leaderboard" when the season is not known. */
-export function boardTitle(worldSeq: number | null | undefined): string {
-  return typeof worldSeq === 'number' && Number.isFinite(worldSeq) ? `Season ${worldSeq} leaderboard` : 'Leaderboard'
+/** "Season 2 leaderboard": the season is CURRENT_SEASON, set by hand (never world_seq). */
+export function boardTitle(season: number = CURRENT_SEASON): string {
+  return `Season ${season} leaderboard`
 }
 
 /** "just now", "1 minute ago", "5 minutes ago", "2 hours ago", "3 days ago". */

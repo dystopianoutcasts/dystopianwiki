@@ -17,6 +17,7 @@ import {
   sectionTitle,
 } from './seasonRecords'
 import type { RpcResult } from './homeSummaryRpc'
+import { CURRENT_SEASON } from './season'
 
 const FULL = {
   world_seq: 1,
@@ -299,10 +300,10 @@ test('cards: singular words, and no map link without a position', () => {
   assert.equal(byKey('most-skills-alive')?.value, '1 skill level')
 })
 
-test('sectionTitle: numbered when the season is known', () => {
+test('sectionTitle: CURRENT_SEASON, never world_seq', () => {
+  assert.equal(CURRENT_SEASON, 2)
+  assert.equal(sectionTitle(), 'Season 2 records')
   assert.equal(sectionTitle(3), 'Season 3 records')
-  assert.equal(sectionTitle(null), 'Season records')
-  assert.equal(sectionTitle(undefined), 'Season records')
 })
 
 const MISSING: RpcResult = { data: null, error: { message: 'Could not find the function aurora.season_records(p_server)', code: 'PGRST202' } }
