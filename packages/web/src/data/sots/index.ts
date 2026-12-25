@@ -7,6 +7,7 @@
  * not published: the owner wants the issue read on the page, with nothing to download.
  */
 import issue01 from './issue-01.json';
+import s2Issue01 from './s2-issue-01.json';
 
 export interface SotsPage {
   n: number;
@@ -18,6 +19,8 @@ export interface SotsPage {
 }
 
 export interface SotsIssue {
+  /** The issue's address: /sots/<slug>. */
+  slug: string;
   issue: string;
   title: string;
   short: string;
@@ -28,8 +31,16 @@ export interface SotsIssue {
   pages: SotsPage[];
 }
 
+/** Every issue, newest first. Each one is read at /sots/<slug>. */
+export const SOTS_ISSUES: SotsIssue[] = [s2Issue01, { slug: 'issue-01', ...issue01 }];
+
 /** The newest issue, shown at /sots and advertised on the home page. */
-export const CURRENT_SOTS: SotsIssue = issue01;
+export const CURRENT_SOTS: SotsIssue = SOTS_ISSUES[0];
+
+/** The issue at /sots/<slug>; the newest one when there is no slug or it names no issue. */
+export function sotsIssueBySlug(slug?: string): SotsIssue {
+  return SOTS_ISSUES.find((issue) => issue.slug === slug) ?? CURRENT_SOTS;
+}
 
 /** One contents entry per section: a "(continued)" page belongs to the section before it. */
 export function sotsContents(issue: SotsIssue): SotsPage[] {

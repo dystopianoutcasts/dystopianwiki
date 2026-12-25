@@ -85,6 +85,7 @@ function App() {
 
         {/* State of the Server, the newsletter. Above the /:version routes, which would capture it. */}
         <Route path="/sots" element={<SotsPage />} />
+        <Route path="/sots/:slug" element={<SotsPage />} />
 
         {/* Outcast Buddy download and install steps. Above the /:version routes, which would capture it. */}
         <Route path="/buddy" element={<OutcastBuddyPage />} />
